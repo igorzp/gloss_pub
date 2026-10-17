@@ -1,0 +1,8 @@
+// Test-only worker config. It lives outside the repo root so wrangler/miniflare never finds the
+// developer's root-level .dev.vars (it is looked up next to the config file).
+{
+  "name": "gloss-test",
+  "main": "../../src/worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "gloss-test", "database_id": "test-db" }]
+}

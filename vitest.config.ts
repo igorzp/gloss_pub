@@ -25,7 +25,7 @@ export default defineConfig({
       {
         plugins: [
           cloudflareTest({
-            wrangler: { configPath: './wrangler.jsonc' },
+            wrangler: { configPath: './tests/worker/wrangler.test.jsonc' },
             miniflare: {
               bindings: {
                 ACCESS_TEAM_DOMAIN: 'test.cloudflareaccess.com',
