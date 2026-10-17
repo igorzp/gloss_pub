@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { speak } from '../../src/app/speech'
 
 function fakeSynth(voices: Array<{ lang: string; voiceURI?: string }>) {
@@ -40,6 +40,20 @@ describe('speak', () => {
     const f = fakeSynth(voices)
     const bad = { getItem: () => { throw new Error('denied') } }
     expect(speak('hi', f.synth, bad)).toBe(true)
+    expect(f.spoken[0].voice).toBe(voices[1])
+  })
+
+  it('does not touch storage when there are no voices', () => {
+    const f = fakeSynth([])
+    const getItem = vi.fn(() => null)
+    expect(speak('hi', f.synth, { getItem })).toBe(true)
+    expect(f.spoken[0].voice).toBeUndefined()
+    expect(getItem).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the first English voice when the stored URI matches nothing', () => {
+    const f = fakeSynth(voices)
+    speak('hi', f.synth, store({ 'gloss:voice': 'nope' }))
     expect(f.spoken[0].voice).toBe(voices[1])
   })
 })

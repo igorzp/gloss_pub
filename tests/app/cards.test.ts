@@ -91,7 +91,8 @@ describe('ChooseCard', () => {
     expect(w.emitted('answer')![0][0]).toEqual({
       mode: 'choose', chosenWordId: 1, usedHint: false, local: 'correct',
     })
-    await opts[0].trigger('click')
+    await opts[texts.indexOf('reluctant')].trigger('click')
+    await opts[texts.indexOf('reluctant')].element.dispatchEvent(new Event('click'))
     expect(w.emitted('answer')).toHaveLength(1)
   })
 

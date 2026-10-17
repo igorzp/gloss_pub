@@ -2,19 +2,13 @@ const VOICE_KEY = 'gloss:voice'
 
 type VoiceStorage = Pick<Storage, 'getItem'>
 
-function defaultStorage(): VoiceStorage | undefined {
-  try {
-    return globalThis.localStorage
-  } catch {
-    return undefined
-  }
-}
-
 function pickVoice(synth: SpeechSynthesis, storage: VoiceStorage | undefined): SpeechSynthesisVoice | undefined {
   const voices = synth.getVoices()
+  if (voices.length === 0) return undefined
   let stored: string | null = null
   try {
-    stored = storage?.getItem(VOICE_KEY) ?? null
+    const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
+    stored = store?.getItem(VOICE_KEY) ?? null
   } catch {
     stored = null
   }
@@ -24,7 +18,7 @@ function pickVoice(synth: SpeechSynthesis, storage: VoiceStorage | undefined): S
 export function speak(
   text: string,
   synth: SpeechSynthesis | undefined = globalThis.speechSynthesis,
-  storage: VoiceStorage | undefined = defaultStorage(),
+  storage?: VoiceStorage,
 ): boolean {
   if (!synth) return false
   try {
