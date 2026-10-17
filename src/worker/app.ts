@@ -42,10 +42,11 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
     const row = await c.env.DB.prepare(
       'SELECT daily_learning, queue_size FROM settings WHERE id = 1',
     ).first<{ daily_learning: number; queue_size: number }>()
+    if (!row) return c.json({ error: 'settings_missing' }, 500)
     return c.json({
       ok: true,
       version: BUILD_VERSION,
-      db: { dailyLearning: row?.daily_learning ?? null, queueSize: row?.queue_size ?? null },
+      db: { dailyLearning: row.daily_learning, queueSize: row.queue_size },
     })
   })
 

@@ -30,6 +30,14 @@ describe('api app', () => {
     expect(body.db).toEqual({ dailyLearning: 10, queueSize: 15 })
   })
 
+  it('returns 500 settings_missing when the settings row is gone', async () => {
+    const { app, headers } = await setup()
+    await testEnv.DB.prepare('DELETE FROM settings').run()
+    const res = await app.request(`${URL_}/api/health`, { headers }, testEnv)
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'settings_missing' })
+  })
+
   it('returns JSON 404 for unknown api routes', async () => {
     const { app, headers } = await setup()
     const res = await app.request(`${URL_}/api/nope`, { headers }, testEnv)
