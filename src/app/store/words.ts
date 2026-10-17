@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { ApiError } from '../api'
 import { wordsApi } from '../wordsApi'
-import type { Settings, Word } from '../../shared/types'
+import type { Meaning, Settings, Word } from '../../shared/types'
 
 export const wordsState = reactive<{
   words: Word[]
@@ -48,6 +48,15 @@ export function upsertWord(word: Word): void {
   mutationSeq++
   const rest = wordsState.words.filter((w) => w.id !== word.id)
   wordsState.words = sortWords([...rest, word])
+}
+
+/** Patch one meaning in place. Deliberately does not bump mutationSeq: answers are frequent and must not force refetch loops. */
+export function upsertMeaning(m: Meaning): void {
+  const w = wordsState.words.find((x) => x.id === m.wordId)
+  if (!w) return
+  wordsState.words = sortWords(
+    wordsState.words.map((x) => (x === w ? { ...x, meanings: x.meanings.map((y) => (y.id === m.id ? m : y)) } : x)),
+  )
 }
 
 export function removeWord(id: number): void {

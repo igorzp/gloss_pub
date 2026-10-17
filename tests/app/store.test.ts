@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../src/app/api'
-import { loadWords, removeWord, sortWords, startVisibilityRefresh, upsertWord, wordsState } from '../../src/app/store/words'
-import { word } from './fixtures'
+import { loadWords, removeWord, sortWords, startVisibilityRefresh, upsertMeaning, upsertWord, wordsState } from '../../src/app/store/words'
+import { meaning, word } from './fixtures'
 
 beforeEach(() => {
   wordsState.words = []
@@ -198,5 +198,33 @@ describe('startVisibilityRefresh', () => {
     stop()
     doc.dispatchEvent(new Event('visibilitychange'))
     expect(load).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('upsertMeaning', () => {
+  it('replaces the meaning inside its word without discarding an in-flight load', async () => {
+    wordsState.words = [word(1, 'bank', [meaning({ id: 5, wordId: 1, description: 'old' }), meaning({ id: 6, wordId: 1 })])]
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const api = {
+      getBootstrap: async () => {
+        await gate
+        return { words: [word(1, 'bank', [meaning({ id: 5, wordId: 1, description: 'server' })])], settings: { dailyLearning: 10, queueSize: 15 } }
+      },
+    }
+    const p = loadWords(api as never)
+    upsertMeaning(meaning({ id: 5, wordId: 1, description: 'new' }))
+    expect(wordsState.words[0].meanings.map((m) => m.description)).toEqual(['new', 'd'])
+    release()
+    await p
+    expect(wordsState.words[0].meanings[0].description).toBe('server')
+    expect(wordsState.status).toBe('ready')
+  })
+
+  it('is a no-op when the word is not in the store', () => {
+    wordsState.words = [word(1, 'bank')]
+    upsertMeaning(meaning({ id: 9, wordId: 99 }))
+    expect(wordsState.words).toHaveLength(1)
+    expect(wordsState.words[0].meanings[0].id).toBe(1)
   })
 })
