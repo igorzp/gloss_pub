@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { checkChoice } from '../../../shared/rules/check'
+import { chooseOptions } from '../../../shared/rules/choose'
+import type { AnswerResult, Meaning, Word } from '../../../shared/types'
+import CardPrompt from './CardPrompt.vue'
+
+const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number }>()
+const emit = defineEmits<{
+  answer: [{ mode: 'choose'; chosenWordId: number; usedHint: boolean; local: AnswerResult }]
+}>()
+
+const options = chooseOptions(props.meaning, props.words, props.rng ?? Math.random)
+if (!options) console.warn('ChooseCard: not enough words to build options')
+
+const usedHint = ref(false)
+const locked = ref(false)
+const chosen = ref<number | null>(null)
+
+function pick(id: number) {
+  if (locked.value) return
+  locked.value = true
+  chosen.value = id
+  emit('answer', {
+    mode: 'choose',
+    chosenWordId: id,
+    usedHint: usedHint.value,
+    local: checkChoice(id, props.meaning),
+  })
+}
+</script>
+
+<template>
+  <div v-if="options" class="card">
+    <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" @hint="usedHint = true" />
+    <button
+      v-for="o in options"
+      :key="o.id"
+      type="button"
+      class="option"
+      :disabled="locked && chosen !== o.id"
+      :aria-pressed="chosen === o.id"
+      @click="pick(o.id)"
+    >{{ o.text }}</button>
+  </div>
+</template>
+
+<style scoped>
+.option { display: block; width: 100%; min-height: 44px; margin-bottom: 0.5rem; }
+</style>
