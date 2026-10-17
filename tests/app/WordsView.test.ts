@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import WordsView from '../../src/app/views/WordsView.vue'
+import { wordsState } from '../../src/app/store/words'
+import { ApiError } from '../../src/app/api'
+import { deleteMeaning, deleteWord, learnNext } from '../../src/app/wordsApi'
+import { meaning, progress, word } from './fixtures'
+
+vi.mock('../../src/app/wordsApi')
+
+async function mountView(path = '/words') {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/words', component: WordsView }, { path: '/:p(.*)*', component: { template: '<div/>' } }],
+  })
+  await router.push(path)
+  await router.isReady()
+  return mount(WordsView, { global: { plugins: [router] } })
+}
+
+const bank = word(1, 'bank', [
+  meaning({ id: 10, wordId: 1, position: 1, partOfSpeech: 'noun', description: 'side of a [rivière] river' }),
+  meaning({
+    id: 11, wordId: 1, position: 2, description: 'money place',
+    progress: progress({ stage: 'review', dueDate: '2026-10-20', correctCount: 3, wrongCount: 1 }),
+  }),
+])
+const apple = word(2, 'apple', [meaning({ id: 20, wordId: 2, description: 'a fruit' })])
+
+function button(w: ReturnType<typeof mount>, label: string) {
+  return w.findAll('button').filter((b) => b.text() === label)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 9, 17))
+  vi.mocked(deleteWord).mockReset()
+  vi.mocked(deleteMeaning).mockReset()
+  vi.mocked(learnNext).mockReset()
+  wordsState.words = [apple, bank]
+  wordsState.status = 'ready'
+  wordsState.error = null
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('WordsView', () => {
+  it('renders words alphabetically and filters by search', async () => {
+    const w = await mountView()
+    const names = w.findAll('[data-testid="word-toggle"]').map((e) => e.text())
+    expect(names).toEqual(['apple', 'bank'])
+    await w.find('input[type="search"]').setValue('riv')
+    expect(w.findAll('[data-testid="word-toggle"]').map((e) => e.text())).toEqual(['bank'])
+  })
+
+  it('expands a word to show meanings, badges and next review', async () => {
+    const w = await mountView()
+    expect(w.text()).not.toContain('money place')
+    await w.findAll('[data-testid="word-toggle"]')[1].trigger('click')
+    expect(w.findAll('[data-testid="meaning"]')).toHaveLength(2)
+    expect(w.text()).toContain('New')
+    expect(w.text()).toContain('Review')
+    expect(w.text()).toContain('Next review: Oct 20')
+    expect(w.text()).toContain('✓ 3 · ✗ 1')
+    expect(w.find('.hint').text()).toBe('rivière')
+  })
+
+  it('expands the word named by ?open=', async () => {
+    const w = await mountView('/words?open=1')
+    expect(w.text()).toContain('money place')
+  })
+
+  it('shows Learn next only on new meanings and upserts the result', async () => {
+    const w = await mountView('/words?open=1')
+    expect(button(w, 'Learn next')).toHaveLength(1)
+    const updated = word(1, 'bank', [
+      meaning({ id: 10, wordId: 1, description: 'x', progress: progress({ stage: 'learning', level: 1 }) }),
+      bank.meanings[1],
+    ])
+    vi.mocked(learnNext).mockResolvedValue({ word: updated })
+    await button(w, 'Learn next')[0].trigger('click')
+    await flushPromises()
+    expect(learnNext).toHaveBeenCalledWith(10)
+    expect(wordsState.words.find((x) => x.id === 1)).toEqual(updated)
+    expect(button(w, 'Learn next')).toHaveLength(0)
+  })
+
+  it('does not delete a word when confirm is declined', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'word')!.trigger('click')
+    expect(confirm).toHaveBeenCalledWith('Delete "bank" and all its history?')
+    expect(deleteWord).not.toHaveBeenCalled()
+  })
+
+  it('deletes a word when confirmed', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.mocked(deleteWord).mockResolvedValue({ deletedWordId: 1 })
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'word')!.trigger('click')
+    await flushPromises()
+    expect(deleteWord).toHaveBeenCalledWith(1)
+    expect(wordsState.words.map((x) => x.id)).toEqual([2])
+    expect(w.text()).not.toContain('bank')
+  })
+
+  it('removes the word when deleting its last meaning', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    vi.mocked(deleteMeaning).mockResolvedValue({ word: null, deletedWordId: 2 })
+    const w = await mountView('/words?open=2')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'meaning')!.trigger('click')
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledWith('Delete this meaning and its history?')
+    expect(deleteMeaning).toHaveBeenCalledWith(20)
+    expect(wordsState.words.map((x) => x.id)).toEqual([1])
+  })
+
+  it('upserts the word when deleting one of several meanings', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const left = word(1, 'bank', [bank.meanings[1]])
+    vi.mocked(deleteMeaning).mockResolvedValue({ word: left, deletedWordId: null })
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'meaning')!.trigger('click')
+    await flushPromises()
+    expect(wordsState.words.find((x) => x.id === 1)).toEqual(left)
+  })
+
+  it('shows an inline error and keeps the store when an action fails', async () => {
+    vi.mocked(learnNext).mockRejectedValue(new ApiError('network'))
+    const w = await mountView('/words?open=1')
+    await button(w, 'Learn next')[0].trigger('click')
+    await flushPromises()
+    expect(w.find('[role="alert"]').text()).toContain('Network error')
+    expect(wordsState.words).toEqual([apple, bank])
+  })
+
+  it('shows the empty state, loading state and retry', async () => {
+    wordsState.words = []
+    let w = await mountView()
+    expect(w.text()).toContain('No words yet.')
+    expect(w.find('a[href="/words/new"]').exists()).toBe(true)
+
+    wordsState.status = 'loading'
+    w = await mountView()
+    expect(w.text()).toContain('Loading…')
+    expect(w.text()).not.toContain('No words yet.')
+
+    wordsState.status = 'error'
+    wordsState.error = new ApiError('network')
+    w = await mountView()
+    expect(button(w, 'Retry')).toHaveLength(1)
+    expect(w.text()).not.toContain('No words yet.')
+  })
+})
