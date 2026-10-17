@@ -1,10 +1,12 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
-import { cloudflareTest } from '@cloudflare/vitest-plugin'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 
 const define = {
   __BUILD_VERSION__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA ?? 'dev'),
 }
+
+const migrations = await readD1Migrations('migrations')
 
 export default defineConfig({
   test: {
@@ -28,6 +30,7 @@ export default defineConfig({
               bindings: {
                 ACCESS_TEAM_DOMAIN: 'test.cloudflareaccess.com',
                 ACCESS_AUD: 'test-aud',
+                TEST_MIGRATIONS: migrations,
               },
             },
           }),

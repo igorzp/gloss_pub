@@ -24,9 +24,10 @@ describe('api app', () => {
     const { app, headers } = await setup()
     const res = await app.request(`${URL_}/api/health`, { headers }, testEnv)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as { ok: boolean; version: unknown }
+    const body = (await res.json()) as { ok: boolean; version: unknown; db: unknown }
     expect(body.ok).toBe(true)
     expect(typeof body.version).toBe('string')
+    expect(body.db).toEqual({ dailyLearning: 10, queueSize: 15 })
   })
 
   it('returns JSON 404 for unknown api routes', async () => {

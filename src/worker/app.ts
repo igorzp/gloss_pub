@@ -38,7 +38,16 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
     return next()
   })
 
-  app.get('/api/health', (c) => c.json({ ok: true, version: BUILD_VERSION }))
+  app.get('/api/health', async (c) => {
+    const row = await c.env.DB.prepare(
+      'SELECT daily_learning, queue_size FROM settings WHERE id = 1',
+    ).first<{ daily_learning: number; queue_size: number }>()
+    return c.json({
+      ok: true,
+      version: BUILD_VERSION,
+      db: { dailyLearning: row?.daily_learning ?? null, queueSize: row?.queue_size ?? null },
+    })
+  })
 
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 
