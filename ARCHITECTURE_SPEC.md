@@ -226,7 +226,7 @@ Notes:
    1. **Refill the Learning queue:** while Learning count < `queue_size`, move the next New meaning in (`learn_next_at` first, newest first, then oldest `created_at`). Set `stage=learning, level=1, entered_learning_date=today`. Learning can exceed `queue_size` after wrong reviews send meanings back; promotion then pauses until it drops below `queue_size`.
    2. **Reviews:** Review and Known meanings with `due_date <= today`, oldest due first, up to 30. The rest carry over naturally because they stay due.
    3. **Learning, up to `daily_learning` cards** (owner's decision on selection):
-      - **Just moved in first:** meanings that have never been studied (`first_studied_date IS NULL`) always get a place, as `kind=intro` (flashcard, then Choose). If there are more of these than places, the oldest `entered_learning_date` goes first.
+      - **Just moved in first:** meanings that have never been studied (`first_studied_date IS NULL`) always get a place, as `kind=intro` (flashcard, then Choose). If there are more of these than places, "Learn next" meanings go first (newest `learn_next_at` first), then the oldest `entered_learning_date`.
       - **The remaining places rotate:** least recently asked first (`last_asked_date` NULL or oldest), with ties broken by `entered_learning_date`.
       - L1 → Choose, L2 → Write.
    4. **Order:** reviews first, then learning, then an order-preserving pass that keeps two meanings of the same word from being adjacent whenever any such order exists.
