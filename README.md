@@ -32,7 +32,7 @@ npm run build && npx vite preview
 
 Do these once, in this order (the first deploy needs the real D1 id; Access on workers.dev needs the Worker to exist; the AUD only exists after Access is set up).
 
-1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. Put the `database_id` in `wrangler.jsonc` and commit.
+1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. If it asks whether to add the database to your config, answer **No**: saying yes adds a second entry. Instead, replace the placeholder `database_id` in the existing `DB` entry of `wrangler.jsonc` and commit.
 2. `npx wrangler d1 migrations apply gloss-prod --remote`. Expected: `0001_init.sql` applied.
 3. Push the repo to GitHub and connect it in Workers & Pages via Workers Builds, for production branch `main` only, with **non-production branch builds disabled**.
    - Build command: `npm ci && npm test && npm run typecheck && npm run build`
