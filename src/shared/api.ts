@@ -1,4 +1,6 @@
-import type { PartOfSpeech, Settings, Word } from './types'
+import type { PlanItemKind } from './rules/plan'
+import type { Transition } from './rules/progression'
+import type { AnswerResult, CardMode, LocalDate, Meaning, PartOfSpeech, Settings, Word } from './types'
 
 export interface MeaningInput {
   partOfSpeech: PartOfSpeech | null
@@ -14,3 +16,22 @@ export interface DeleteMeaningResponse { word: Word | null; deletedWordId: numbe
 export type ApiErrorBody =
   | { error: 'validation'; issues: string[] } | { error: 'bad_local_date' } | { error: 'not_found' }
   | { error: 'duplicate_word'; word: Word } | { error: 'not_new' } | { error: 'unauthorized' } | { error: 'forbidden' } | { error: 'unsupported_media_type' } | { error: 'internal' }
+  | { error: 'not_in_plan' } | { error: 'already_answered' } | { error: 'another_word'; wordId: number }
+
+
+export interface TodayItem { position: number; meaningId: number; wordId: number; kind: PlanItemKind; mode: CardMode; answered: boolean }
+export interface TodayResponse {
+  date: LocalDate
+  items: TodayItem[] | null            // null = no plan stored for this date yet
+  preview: { reviews: number; learning: number }   // what Start would include now (dry run)
+  streak: number
+  completed: boolean                   // a daily_completions row exists for date
+}
+export interface AnswerInput { id: string; date: LocalDate; meaningId: number; mode: CardMode; rawAnswer?: string; chosenWordId?: number; usedHint: boolean }
+export interface AnswerResponse { result: AnswerResult; counted: boolean; transition: Transition; meaning: Meaning; planComplete: boolean }
+export interface SummaryResponse {
+  date: LocalDate
+  counts: { correct: number; wrong: number; almost: number }
+  transitions: Array<{ meaningId: number; wordText: string; transition: Exclude<Transition, null> }>
+  streak: number
+}

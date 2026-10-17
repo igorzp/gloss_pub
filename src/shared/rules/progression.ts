@@ -5,10 +5,10 @@ import { addDays } from './dates'
 /** What an answer moved the meaning to, if anything; for feedback and the session summary. */
 export type Transition = 'level-up' | 'graduated' | 'step-up' | 'known' | 'back-to-learning' | null
 
-/** New → Learning L1, entered today. Everything else is left as it was. */
+/** New → Learning L1, entered today, and out of the Learn-next queue. Everything else is left as it was. */
 export function promoteToLearning(p: Progress, today: LocalDate): Progress {
   if (p.stage !== 'new') throw new Error(`promoteToLearning: stage is "${p.stage}", expected "new"`)
-  return { ...p, stage: 'learning', level: 1, levelCorrect: 0, enteredLearningDate: today }
+  return { ...p, stage: 'learning', level: 1, levelCorrect: 0, learnNextAt: null, enteredLearningDate: today }
 }
 
 function assertConsistent(p: Progress): void {

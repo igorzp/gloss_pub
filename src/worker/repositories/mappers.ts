@@ -1,5 +1,5 @@
 import { parseAlsoAccept, parseExamples } from '../../shared/rules/fields'
-import type { Meaning, PartOfSpeech, Stage, Word } from '../../shared/types'
+import type { Meaning, PartOfSpeech, Progress, Stage, Word } from '../../shared/types'
 
 export interface WordRow { id: number; text: string; text_norm: string; created_at: string }
 
@@ -60,6 +60,25 @@ export function rowToMeaning(row: MeaningRow): Meaning {
       correctCount: row.correct_count,
       wrongCount: row.wrong_count,
     },
+  }
+}
+
+/** Progress as snake_case column values; the inverse of the progress part of rowToMeaning. */
+export function progressToColumns(p: Progress) {
+  return {
+    stage: p.stage,
+    level: p.level,
+    level_correct: p.levelCorrect,
+    review_step: p.reviewStep,
+    due_date: p.dueDate,
+    last_counted_date: p.lastCountedDate,
+    learn_next_at: p.learnNextAt,
+    entered_learning_date: p.enteredLearningDate,
+    last_asked_date: p.lastAskedDate,
+    first_studied_date: p.firstStudiedDate,
+    graduated_date: p.graduatedDate,
+    correct_count: p.correctCount,
+    wrong_count: p.wrongCount,
   }
 }
 

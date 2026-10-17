@@ -263,8 +263,14 @@ describe('promoteToLearning', () => {
       stage: 'learning',
       level: 1,
       levelCorrect: 0,
+      learnNextAt: null,
       enteredLearningDate: today,
     })
+  })
+
+  it('clears learnNextAt', () => {
+    const p = newProgress({ learnNextAt: '2026-10-17T08:00:00Z' })
+    expect(promoteToLearning(p, today).learnNextAt).toBeNull()
   })
 
   it('does not mutate input', () => {

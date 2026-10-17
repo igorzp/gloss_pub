@@ -1,6 +1,6 @@
 import type { MeaningInput } from '../../shared/api'
-import type { Meaning } from '../../shared/types'
-import { rowToMeaning, serializeAlsoAccept, serializeExamples, type MeaningRow } from './mappers'
+import type { Meaning, Progress } from '../../shared/types'
+import { progressToColumns, rowToMeaning, serializeAlsoAccept, serializeExamples, type MeaningRow } from './mappers'
 
 const INSERT_COLUMNS =
   'word_id, position, part_of_speech, description, examples, also_accept, created_at'
@@ -76,6 +76,22 @@ export class MeaningRepository {
          ) WHERE word_id = ?`,
       )
       .bind(wordId)
+  }
+
+  /** Writes the 13 progress columns and nothing else. */
+  updateProgressStmt(id: number, p: Progress): D1PreparedStatement {
+    const c = progressToColumns(p)
+    return this.db
+      .prepare(
+        `UPDATE meanings SET stage = ?, level = ?, level_correct = ?, review_step = ?, due_date = ?,
+           last_counted_date = ?, learn_next_at = ?, entered_learning_date = ?, last_asked_date = ?,
+           first_studied_date = ?, graduated_date = ?, correct_count = ?, wrong_count = ? WHERE id = ?`,
+      )
+      .bind(
+        c.stage, c.level, c.level_correct, c.review_step, c.due_date, c.last_counted_date, c.learn_next_at,
+        c.entered_learning_date, c.last_asked_date, c.first_studied_date, c.graduated_date,
+        c.correct_count, c.wrong_count, id,
+      )
   }
 
   setLearnNextStmt(id: number, at: string): D1PreparedStatement {
