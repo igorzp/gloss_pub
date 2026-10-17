@@ -1,0 +1,46 @@
+import { reactive } from 'vue'
+import { ApiError } from '../api'
+import { wordsApi } from '../wordsApi'
+import type { Settings, Word } from '../../shared/types'
+
+export const wordsState = reactive<{
+  words: Word[]
+  settings: Settings | null
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  error: ApiError | null
+}>({ words: [], settings: null, status: 'idle', error: null })
+
+export function sortWords(words: Word[]): Word[] {
+  return [...words].sort((a, b) => a.text.localeCompare(b.text, 'en', { sensitivity: 'base' }))
+}
+
+export async function loadWords(api: Pick<typeof wordsApi, 'getBootstrap'> = wordsApi): Promise<void> {
+  if (wordsState.status !== 'ready') wordsState.status = 'loading'
+  try {
+    const r = await api.getBootstrap()
+    wordsState.words = sortWords(r.words)
+    wordsState.settings = r.settings
+    wordsState.error = null
+    wordsState.status = 'ready'
+  } catch (e) {
+    wordsState.error = e instanceof ApiError ? e : new ApiError('network')
+    wordsState.status = 'error'
+  }
+}
+
+export function upsertWord(word: Word): void {
+  const rest = wordsState.words.filter((w) => w.id !== word.id)
+  wordsState.words = sortWords([...rest, word])
+}
+
+export function removeWord(id: number): void {
+  wordsState.words = wordsState.words.filter((w) => w.id !== id)
+}
+
+export function startVisibilityRefresh(doc: Document = document, load: () => Promise<void> = loadWords): () => void {
+  const onChange = () => {
+    if (doc.visibilityState === 'visible') void load()
+  }
+  doc.addEventListener('visibilitychange', onChange)
+  return () => doc.removeEventListener('visibilitychange', onChange)
+}

@@ -1,12 +1,14 @@
 export class ApiError extends Error {
   kind: 'network' | 'unauthorized' | 'http'
   status?: number
+  body?: unknown
 
-  constructor(kind: 'network' | 'unauthorized' | 'http', status?: number) {
+  constructor(kind: 'network' | 'unauthorized' | 'http', status?: number, body?: unknown) {
     super(status === undefined ? kind : `${kind} ${status}`)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
+    this.body = body
   }
 }
 
@@ -72,7 +74,17 @@ export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDep
 
   if (res.type === 'opaqueredirect') return redirected()
   if (res.status === 401) throw new ApiError('unauthorized')
-  if (!res.ok) throw new ApiError('http', res.status)
+  if (!res.ok) {
+    let body: unknown
+    if ((res.headers.get('content-type') ?? '').includes('json')) {
+      try {
+        body = await res.json()
+      } catch {
+        body = undefined
+      }
+    }
+    throw new ApiError('http', res.status, body)
+  }
   // A 2xx that is not JSON is an Access login page, not our API.
   if (!(res.headers.get('content-type') ?? '').includes('json')) return redirected()
   try {
@@ -80,4 +92,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDep
   } catch {
     return redirected()
   }
+}
+
+export function apiJson<T>(method: string, path: string, data?: unknown, deps?: ApiDeps): Promise<T> {
+  const init: RequestInit = { method, headers: { 'content-type': 'application/json' } }
+  if (data !== undefined) init.body = JSON.stringify(data)
+  return apiFetch<T>(path, init, deps)
 }

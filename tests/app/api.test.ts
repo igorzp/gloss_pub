@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch, localDate } from '../../src/app/api'
+import { ApiError, apiFetch, apiJson, localDate } from '../../src/app/api'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -143,6 +143,50 @@ describe('apiFetch', () => {
     const err = await failure(apiFetch('/api/x', undefined, { fetch: async () => json({}, 500) }))
     expect(err.kind).toBe('http')
     expect(err.status).toBe(500)
+  })
+})
+
+describe('http errors and apiJson', () => {
+  it('409 JSON response carries body', async () => {
+    const err = await failure(apiFetch('/api/x', undefined, { fetch: async () => json({ error: 'not_new' }, 409) }))
+    expect(err.kind).toBe('http')
+    expect(err.status).toBe(409)
+    expect(err.body).toEqual({ error: 'not_new' })
+  })
+
+  it('non-JSON error leaves body undefined', async () => {
+    const html = async () => new Response('oops', { status: 500, headers: { 'content-type': 'text/html' } })
+    const err = await failure(apiFetch('/api/x', undefined, { fetch: html }))
+    expect(err.status).toBe(500)
+    expect(err.body).toBeUndefined()
+  })
+
+  it('unparsable JSON error leaves body undefined', async () => {
+    const bad = async () => new Response('{', { status: 500, headers: { 'content-type': 'application/json' } })
+    const err = await failure(apiFetch('/api/x', undefined, { fetch: bad }))
+    expect(err.body).toBeUndefined()
+  })
+
+  it('apiJson sends method, JSON body and content-type', async () => {
+    const fetch = vi.fn(async (_p: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('POST')
+      expect(init?.body).toBe(JSON.stringify({ a: 1 }))
+      expect(new Headers(init?.headers).get('content-type')).toBe('application/json')
+      return json({ ok: true })
+    })
+    const r = await apiJson('POST', '/api/words', { a: 1 }, { fetch: fetch as typeof globalThis.fetch })
+    expect(r).toEqual({ ok: true })
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('apiJson without data sends no body', async () => {
+    const fetch = vi.fn(async (_p: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('DELETE')
+      expect(init?.body).toBeUndefined()
+      return json({})
+    })
+    await apiJson('DELETE', '/api/words/1', undefined, { fetch: fetch as typeof globalThis.fetch })
+    expect(fetch).toHaveBeenCalledOnce()
   })
 })
 
