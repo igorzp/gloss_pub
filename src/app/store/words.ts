@@ -14,26 +14,42 @@ export function sortWords(words: Word[]): Word[] {
   return [...words].sort((a, b) => a.text.localeCompare(b.text, 'en', { sensitivity: 'base' }))
 }
 
+let loadSeq = 0
+let mutationSeq = 0
+
 export async function loadWords(api: Pick<typeof wordsApi, 'getBootstrap'> = wordsApi): Promise<void> {
-  if (wordsState.status !== 'ready') wordsState.status = 'loading'
+  const seq = ++loadSeq
+  const mutations = mutationSeq
+  const prev = wordsState.status
+  if (prev !== 'ready') wordsState.status = 'loading'
+  const stale = () => seq !== loadSeq || mutations !== mutationSeq
   try {
     const r = await api.getBootstrap()
+    if (stale()) {
+      if (seq === loadSeq) wordsState.status = prev
+      return
+    }
     wordsState.words = sortWords(r.words)
     wordsState.settings = r.settings
     wordsState.error = null
     wordsState.status = 'ready'
   } catch (e) {
-    wordsState.error = e instanceof ApiError ? e : new ApiError('network')
-    wordsState.status = 'error'
+    if (seq === loadSeq) wordsState.status = prev
+    if (!(e instanceof ApiError)) throw e
+    if (stale()) return
+    wordsState.error = e
+    wordsState.status = prev === 'ready' ? 'ready' : 'error'
   }
 }
 
 export function upsertWord(word: Word): void {
+  mutationSeq++
   const rest = wordsState.words.filter((w) => w.id !== word.id)
   wordsState.words = sortWords([...rest, word])
 }
 
 export function removeWord(id: number): void {
+  mutationSeq++
   wordsState.words = wordsState.words.filter((w) => w.id !== id)
 }
 
