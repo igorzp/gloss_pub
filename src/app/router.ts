@@ -1,12 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from './views/HomeView.vue'
+import TodayView from './views/TodayView.vue'
+import SessionView from './views/SessionView.vue'
 import WordsView from './views/WordsView.vue'
 import WordEditView from './views/WordEditView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: HomeView },
+    { path: '/', component: TodayView },
+    { path: '/session', component: SessionView },
     { path: '/words', component: WordsView },
     { path: '/words/new', component: WordEditView },
     { path: '/words/:id/edit', component: WordEditView },

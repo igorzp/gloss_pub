@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import SessionView from '../../src/app/views/SessionView.vue'
+import { wordsState } from '../../src/app/store/words'
+import { ApiError } from '../../src/app/api'
+import { getSummary, getToday, postAnswer, startToday } from '../../src/app/sessionApi'
+import type { AnswerResponse, SummaryResponse, TodayItem, TodayResponse } from '../../src/shared/api'
+import type { AnswerResult } from '../../src/shared/types'
+import { meaning, progress, word } from './fixtures'
+
+vi.mock('../../src/app/sessionApi')
+enableAutoUnmount(afterEach)
+
+const learning = progress({ stage: 'learning', level: 1 })
+const texts = ['reluctant', 'eager', 'brave', 'table', 'run']
+const words = texts.map((t, i) =>
+  word(i + 1, t, [meaning({ id: (i + 1) * 10, wordId: i + 1, description: `meaning of ${t}`, progress: learning })]),
+)
+const m1 = words[0].meanings[0]
+
+function today(items: TodayItem[] | null, over: Partial<TodayResponse> = {}): TodayResponse {
+  return { date: '2026-10-17', items, preview: { reviews: 0, learning: 0 }, streak: 0, completed: false, ...over }
+}
+function item(position: number, over: Partial<TodayItem> = {}): TodayItem {
+  return { position, meaningId: position * 10, wordId: position, kind: 'learning', mode: 'write', answered: false, ...over }
+}
+function answer(result: AnswerResult, over: Partial<AnswerResponse> = {}): AnswerResponse {
+  return { result, counted: true, transition: null, meaning: m1, planComplete: false, ...over }
+}
+const summary: SummaryResponse = {
+  date: '2026-10-17',
+  counts: { correct: 1, wrong: 0, almost: 0 },
+  transitions: [{ meaningId: 10, wordText: 'reluctant', transition: 'graduated' }],
+  streak: 3,
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  const promise = new Promise<T>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+async function mountView() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div>today</div>' } },
+      { path: '/session', component: SessionView },
+    ],
+  })
+  await router.push('/session')
+  await router.isReady()
+  const w = mount(SessionView, { global: { plugins: [router] } })
+  await flushPromises()
+  return { w, router }
+}
+
+type W = ReturnType<typeof mount>
+const button = (w: W, label: string) => w.findAll('button').find((b) => b.text() === label)
+async function write(w: W, value: string) {
+  await w.get('input[aria-label="Your answer"]').setValue(value)
+  await w.get('form').trigger('submit')
+  await flushPromises()
+}
+async function next(w: W) {
+  await button(w, 'Next')!.trigger('click')
+  await flushPromises()
+}
+
+let uuid = 0
+beforeEach(() => {
+  uuid = 0
+  vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `uuid-${++uuid}` as ReturnType<typeof crypto.randomUUID>)
+  vi.mocked(getToday).mockReset()
+  vi.mocked(startToday).mockReset()
+  vi.mocked(postAnswer).mockReset()
+  vi.mocked(getSummary).mockReset()
+  vi.mocked(getSummary).mockResolvedValue(summary)
+  wordsState.words = words
+  wordsState.status = 'ready'
+  wordsState.error = null
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('SessionView', () => {
+  it('shows a flashcard, then Choose, and posts the answer; Next waits for the server', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { kind: 'intro', mode: 'choose' })]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    expect(w.text()).toContain('card 1 of 2')
+    await button(w, 'Show word')!.trigger('click')
+    await button(w, 'Knew it')!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('card 2 of 2')
+    const option = w.findAll('button.option').find((b) => b.text() === 'reluctant')!
+    await option.trigger('click')
+    await flushPromises()
+    expect(postAnswer).toHaveBeenCalledTimes(1)
+    expect(postAnswer).toHaveBeenCalledWith({
+      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'choose', chosenWordId: 1, usedHint: false,
+    })
+    expect(w.text()).toContain('✅ Correct')
+    expect(button(w, 'Next')!.attributes('disabled')).toBeDefined()
+    d.resolve(answer('correct'))
+    await flushPromises()
+    expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('starts the plan when there is none yet', async () => {
+    vi.mocked(getToday).mockResolvedValue(today(null))
+    vi.mocked(startToday).mockResolvedValue(today([item(1)]))
+    const { w } = await mountView()
+    expect(startToday).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('card 1 of 1')
+    expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
+  })
+
+  it('re-queues a wrong graded answer as practice that is not posted', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('wrong'))
+    const { w } = await mountView()
+    await write(w, 'zzzz')
+    expect(w.text()).toContain('The answer is "reluctant"')
+    expect(w.text()).toContain('card 1 of 2')
+    await next(w)
+    expect(w.text()).toContain('card 2 of 2')
+    await write(w, 'zzzz')
+    expect(w.text()).toContain('The answer is "reluctant"')
+    expect(postAnswer).toHaveBeenCalledTimes(1)
+    await next(w)
+    expect(getSummary).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers Retry on a network error and reuses the same id', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('network')).mockResolvedValueOnce(answer('correct'))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain("Couldn't save — check your connection")
+    expect(button(w, 'Next')!.attributes('disabled')).toBeDefined()
+    await button(w, 'Retry')!.trigger('click')
+    await flushPromises()
+    expect(postAnswer).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(postAnswer).mock.calls[1][0].id).toBe(vi.mocked(postAnswer).mock.calls[0][0].id)
+    expect(vi.mocked(postAnswer).mock.calls[1][0]).toEqual(vi.mocked(postAnswer).mock.calls[0][0])
+    expect(button(w, 'Retry')).toBeUndefined()
+    expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows the Almost copy when the server says almost and the client said correct', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('almost'))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain('Almost — it\'s spelled "reluctant"')
+    expect(w.text()).not.toContain('✅ Correct')
+  })
+
+  it('skips to the next card on a 404', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 404, { error: 'not_found' }))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain('card 2 of 2')
+    expect(w.text()).toContain('meaning of eager')
+  })
+
+  it('ends with the summary from getSummary, and Done goes home', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct', { transition: 'graduated', planComplete: true }))
+    const { w, router } = await mountView()
+    await write(w, 'reluctant')
+    await next(w)
+    expect(getSummary).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('✅ 1 correct · ❌ 0 wrong')
+    expect(w.text()).not.toContain('almost')
+    expect(w.text()).toContain('reluctant graduated to Review')
+    expect(w.text()).toContain('🔥 3-day streak')
+    await button(w, 'Done')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('resumes at the first unanswered item', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { answered: true }), item(2)]))
+    const { w } = await mountView()
+    expect(w.text()).toContain('card 1 of 1')
+    expect(w.text()).toContain('meaning of eager')
+    expect(w.text()).not.toContain('meaning of reluctant')
+  })
+})
+
+describe('SessionView edge cases', () => {
+  it('moves on when the server says the card was already answered', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 409, { error: 'already_answered' }))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain('card 2 of 2')
+  })
+
+  it('shows the summary for an empty session', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { answered: true })]))
+    const { w } = await mountView()
+    expect(getSummary).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('✅ 1 correct · ❌ 0 wrong')
+  })
+})

@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import TodayView from '../../src/app/views/TodayView.vue'
+import { wordsState } from '../../src/app/store/words'
+import { apiFetch } from '../../src/app/api'
+import { getToday, startToday } from '../../src/app/sessionApi'
+import type { TodayItem, TodayResponse } from '../../src/shared/api'
+import { meaning, progress, word } from './fixtures'
+
+vi.mock('../../src/app/sessionApi')
+enableAutoUnmount(afterEach)
+vi.mock('../../src/app/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/api')>()
+  return { ...actual, apiFetch: vi.fn() }
+})
+
+const learning = progress({ stage: 'learning', level: 1 })
+const words = [1, 2, 3, 4, 5].map((id) =>
+  word(id, `word${id}`, [meaning({ id: id * 10, wordId: id, progress: learning })]),
+)
+
+function today(over: Partial<TodayResponse> = {}): TodayResponse {
+  return { date: '2026-10-17', items: null, preview: { reviews: 0, learning: 0 }, streak: 0, completed: false, ...over }
+}
+function item(position: number, over: Partial<TodayItem> = {}): TodayItem {
+  return { position, meaningId: position * 10, wordId: position, kind: 'learning', mode: 'choose', answered: false, ...over }
+}
+
+async function mountView() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: TodayView },
+      { path: '/session', component: { template: '<div>session</div>' } },
+    ],
+  })
+  await router.push('/')
+  await router.isReady()
+  const w = mount(TodayView, { global: { plugins: [router] } })
+  await flushPromises()
+  return { w, router }
+}
+
+function button(w: ReturnType<typeof mount>, label: string) {
+  return w.findAll('button').find((b) => b.text() === label)
+}
+
+beforeEach(() => {
+  vi.mocked(getToday).mockReset()
+  vi.mocked(startToday).mockReset()
+  vi.mocked(apiFetch).mockReset()
+  vi.mocked(apiFetch).mockResolvedValue({ ok: true, version: 'abc123', db: { dailyLearning: 5, queueSize: 3 } })
+  wordsState.words = words
+  wordsState.status = 'ready'
+  wordsState.error = null
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('TodayView', () => {
+  it('shows streak, preview counts and Start, which starts and opens the session', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ preview: { reviews: 2, learning: 3 }, streak: 4 }))
+    vi.mocked(startToday).mockResolvedValue(today({ items: [item(1), item(2)] }))
+    const { w, router } = await mountView()
+    expect(w.text()).toContain('🔥 4-day streak')
+    expect(w.text()).toContain('2 reviews · 3 learning')
+    expect(w.text()).toContain('version abc123')
+    const start = button(w, 'Start')
+    expect(start).toBeDefined()
+    await start!.trigger('click')
+    await flushPromises()
+    expect(startToday).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/session')
+  })
+
+  it('shows Done after Start returns an empty plan', async () => {
+    vi.mocked(getToday).mockResolvedValue(today())
+    vi.mocked(startToday).mockResolvedValue(today({ items: [] }))
+    const { w, router } = await mountView()
+    expect(w.text()).not.toContain('streak')
+    await button(w, 'Start')!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Done for today 🎉')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('shows Resume with the number of unanswered items', async () => {
+    vi.mocked(getToday).mockResolvedValue(
+      today({ items: [item(1, { answered: true }), item(2, { kind: 'review' }), item(3), item(4, { kind: 'intro' })] }),
+    )
+    const { w, router } = await mountView()
+    expect(w.text()).toContain('1 reviews · 2 learning')
+    const resume = button(w, 'Resume (3 left)')
+    expect(resume).toBeDefined()
+    await resume!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/session')
+  })
+
+  it('shows Done for a completed day', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ items: [item(1, { answered: true })], completed: true }))
+    const { w } = await mountView()
+    expect(w.text()).toContain('Done for today 🎉')
+    expect(button(w, 'Start')).toBeUndefined()
+  })
+
+  it('hides the version when health fails and refetches when visible again', async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new Error('down'))
+    vi.mocked(getToday).mockResolvedValue(today())
+    const { w } = await mountView()
+    expect(w.text()).not.toContain('version')
+    expect(getToday).toHaveBeenCalledTimes(1)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(getToday).toHaveBeenCalledTimes(2)
+  })
+})
