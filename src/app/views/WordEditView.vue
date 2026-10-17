@@ -1,0 +1,216 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import MeaningFields from '../components/MeaningFields.vue'
+import { ApiError } from '../api'
+import { removeWord, upsertWord, wordsState } from '../store/words'
+import { emptyMeaningForm, formFromWord, meaningInputFromForm, validateForm } from '../wordForm'
+import type { WordForm } from '../wordForm'
+import { addMeanings, createWord, deleteMeaning, renameWord, updateMeaning } from '../wordsApi'
+import type { Word } from '../../shared/types'
+
+const route = useRoute()
+const router = useRouter()
+
+const wordId = computed(() => (route.params.id ? Number(route.params.id) : null))
+const isEdit = wordId.value !== null
+const existing = computed(() => wordsState.words.find((w) => w.id === wordId.value) ?? null)
+
+const form = reactive<WordForm>({ text: '', meanings: [emptyMeaningForm()] })
+const original = ref<Word | null>(null)
+const errors = ref<string[]>([])
+const message = ref<string | null>(null)
+const duplicate = ref<Word | null>(null)
+const saving = ref(false)
+
+if (isEdit) {
+  let stop: (() => void) | null = null
+  let done = false
+  stop = watch(
+    () => [existing.value, wordsState.status] as const,
+    ([w]) => {
+      if (done || !w || wordsState.status !== 'ready') return
+      done = true
+      original.value = w
+      const f = formFromWord(w)
+      form.text = f.text
+      form.meanings = f.meanings
+      if (route.query.add === '1') form.meanings.push(emptyMeaningForm())
+      stop?.()
+    },
+    { immediate: true },
+  )
+}
+
+function messageFor(e: unknown): string {
+  if (!(e instanceof ApiError)) return 'Unexpected error'
+  if (e.kind === 'network') return 'Network error'
+  if (e.kind === 'unauthorized') return 'Not authorized'
+  return `Server error (${e.status})`
+}
+
+function isConflict(e: unknown): boolean {
+  return e instanceof ApiError && e.kind === 'http' && e.status === 409
+}
+
+async function finish(word: Word) {
+  upsertWord(word)
+  await router.push(`/words?open=${word.id}`)
+}
+
+async function save() {
+  message.value = null
+  duplicate.value = null
+  errors.value = validateForm(form)
+  if (errors.value.length > 0) return
+  saving.value = true
+  try {
+    if (!isEdit) await saveNew()
+    else await saveEdit()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveNew() {
+  try {
+    const r = await createWord({ text: form.text.trim(), meanings: form.meanings.map(meaningInputFromForm) })
+    await finish(r.word)
+  } catch (e) {
+    const body = e instanceof ApiError ? (e.body as { error?: string; word?: Word } | undefined) : undefined
+    if (isConflict(e) && body?.error === 'duplicate_word' && body.word) duplicate.value = body.word
+    else message.value = messageFor(e)
+  }
+}
+
+async function addToExisting() {
+  const dup = duplicate.value
+  if (!dup) return
+  saving.value = true
+  message.value = null
+  try {
+    const r = await addMeanings(dup.id, form.meanings.map(meaningInputFromForm))
+    await finish(r.word)
+  } catch (e) {
+    message.value = messageFor(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveEdit() {
+  const id = wordId.value as number
+  const text = form.text.trim()
+  try {
+    let last: Word | null = null
+    if (original.value && text !== original.value.text) {
+      last = (await renameWord(id, text)).word
+      upsertWord(last)
+    }
+    for (const m of form.meanings) {
+      if (m.id === null) continue
+      last = (await updateMeaning(m.id, meaningInputFromForm(m))).word
+      upsertWord(last)
+    }
+    const fresh = form.meanings.filter((m) => m.id === null)
+    if (fresh.length > 0) {
+      last = (await addMeanings(id, fresh.map(meaningInputFromForm))).word
+      upsertWord(last)
+    }
+    await router.push(`/words?open=${id}`)
+  } catch (e) {
+    if (isConflict(e) && e instanceof ApiError && (e.body as { error?: string } | undefined)?.error === 'duplicate_word') {
+      message.value = `"${text}" already exists.`
+    } else {
+      message.value = messageFor(e)
+    }
+  }
+}
+
+async function onDeleteMeaning(id: number) {
+  if (!confirm('Delete this meaning and its history?')) return
+  message.value = null
+  try {
+    const r = await deleteMeaning(id)
+    if (r.word) {
+      upsertWord(r.word)
+      form.meanings = form.meanings.filter((m) => m.id !== id)
+    } else {
+      removeWord(wordId.value as number)
+      await router.push('/words')
+    }
+  } catch (e) {
+    message.value = messageFor(e)
+  }
+}
+</script>
+
+<template>
+  <main class="page">
+    <p v-if="isEdit && wordsState.status !== 'ready'">Loading…</p>
+    <p v-else-if="isEdit && !original && !existing">Word not found</p>
+    <form v-else novalidate @submit.prevent="save">
+      <h1>{{ isEdit ? 'Edit word' : 'New word' }}</h1>
+      <label class="field">
+        Word
+        <input
+          v-model="form.text"
+          type="text"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          data-testid="word-input"
+        />
+      </label>
+      <MeaningFields
+        v-for="(m, i) in form.meanings"
+        :key="m.id ?? `new-${i}`"
+        :meaning="m"
+        :index="i"
+        @remove="onDeleteMeaning(m.id as number)"
+      />
+      <button type="button" @click="form.meanings.push(emptyMeaningForm())">+ Add another meaning</button>
+      <ul v-if="errors.length" class="errors">
+        <li v-for="e in errors" :key="e">{{ e }}</li>
+      </ul>
+      <p v-if="message" class="errors">{{ message }}</p>
+      <div v-if="duplicate" class="dup">
+        <p>"{{ duplicate.text }}" is already in your list.</p>
+        <button type="button" :disabled="saving" @click="addToExisting">
+          Add as new meaning(s) of "{{ duplicate.text }}"
+        </button>
+      </div>
+      <div class="actions">
+        <button type="submit" :disabled="saving">Save</button>
+        <button type="button" @click="router.push('/words')">Cancel</button>
+      </div>
+    </form>
+  </main>
+</template>
+
+<style scoped>
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.errors {
+  color: #c00;
+  margin: 12px 0;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.dup {
+  margin: 12px 0;
+}
+</style>

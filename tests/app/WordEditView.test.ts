@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import WordEditView from '../../src/app/views/WordEditView.vue'
+import { wordsState } from '../../src/app/store/words'
+import { ApiError } from '../../src/app/api'
+import { addMeanings, createWord, deleteMeaning, renameWord, updateMeaning } from '../../src/app/wordsApi'
+import { meaning, word } from './fixtures'
+
+vi.mock('../../src/app/wordsApi')
+
+async function mountView(path: string) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/words/new', component: WordEditView },
+      { path: '/words/:id/edit', component: WordEditView },
+      { path: '/:p(.*)*', component: { template: '<div/>' } },
+    ],
+  })
+  await router.push(path)
+  await router.isReady()
+  const w = mount(WordEditView, { global: { plugins: [router] } })
+  return { w, router }
+}
+
+const bank = word(1, 'bank', [
+  meaning({ id: 10, wordId: 1, position: 1, partOfSpeech: 'noun', description: 'side of a river' }),
+  meaning({ id: 11, wordId: 1, position: 2, description: 'money place' }),
+])
+
+function button(w: ReturnType<typeof mount>, label: string) {
+  return w.findAll('button').filter((b) => b.text() === label)
+}
+
+beforeEach(() => {
+  for (const f of [createWord, renameWord, addMeanings, updateMeaning, deleteMeaning]) vi.mocked(f).mockReset()
+  wordsState.words = [bank]
+  wordsState.status = 'ready'
+  wordsState.error = null
+})
+
+describe('WordEditView', () => {
+  it('creates a new word and navigates to the list', async () => {
+    const created = word(5, 'reluctant')
+    vi.mocked(createWord).mockResolvedValue({ word: created })
+    const { w, router } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('reluctant')
+    await w.find('[data-testid="description"]').setValue('unwilling [неохочий]')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(createWord).toHaveBeenCalledWith({
+      text: 'reluctant',
+      meanings: [{ partOfSpeech: null, description: 'unwilling [неохочий]', examples: [], alsoAccept: [] }],
+    })
+    expect(router.currentRoute.value.fullPath).toBe('/words?open=5')
+    expect(wordsState.words.some((x) => x.id === 5)).toBe(true)
+  })
+
+  it('shows validation errors and makes no API call', async () => {
+    const { w } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('x')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Meaning 1: description is required')
+    expect(createWord).not.toHaveBeenCalled()
+  })
+
+  it('offers to add meanings to an existing word on duplicate', async () => {
+    vi.mocked(createWord).mockRejectedValue(new ApiError('http', 409, { error: 'duplicate_word', word: bank }))
+    const added = word(1, 'bank', [...bank.meanings, meaning({ id: 12, wordId: 1, position: 3 })])
+    vi.mocked(addMeanings).mockResolvedValue({ word: added })
+    const { w, router } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('Bank')
+    await w.find('[data-testid="description"]').setValue('a bench')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('"bank" is already in your list.')
+    await button(w, 'Add as new meaning(s) of "bank"')[0].trigger('click')
+    await flushPromises()
+    expect(addMeanings).toHaveBeenCalledWith(1, [
+      { partOfSpeech: null, description: 'a bench', examples: [], alsoAccept: [] },
+    ])
+    expect(router.currentRoute.value.fullPath).toBe('/words?open=1')
+  })
+
+  it('pre-fills edit mode and updates only the changed meaning', async () => {
+    vi.mocked(updateMeaning).mockResolvedValue({ word: bank })
+    const { w, router } = await mountView('/words/1/edit')
+    const descs = w.findAll('[data-testid="description"]')
+    expect(descs).toHaveLength(2)
+    expect((descs[0].element as HTMLTextAreaElement).value).toBe('side of a river')
+    await descs[1].setValue('a financial institution')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(renameWord).not.toHaveBeenCalled()
+    expect(addMeanings).not.toHaveBeenCalled()
+    expect(updateMeaning).toHaveBeenCalledWith(11, {
+      partOfSpeech: null, description: 'a financial institution', examples: [], alsoAccept: [],
+    })
+    expect(router.currentRoute.value.fullPath).toBe('/words?open=1')
+  })
+
+  it('renames, and stops on a rename conflict', async () => {
+    vi.mocked(renameWord).mockRejectedValue(new ApiError('http', 409, { error: 'duplicate_word', word: word(9, 'Banc') }))
+    const { w } = await mountView('/words/1/edit')
+    await w.find('[data-testid="word-input"]').setValue('Banc')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('"Banc" already exists.')
+    expect(updateMeaning).not.toHaveBeenCalled()
+  })
+
+  it('?add=1 opens an extra empty block and saves exactly one new meaning', async () => {
+    vi.mocked(updateMeaning).mockResolvedValue({ word: bank })
+    vi.mocked(addMeanings).mockResolvedValue({ word: bank })
+    const { w } = await mountView('/words/1/edit?add=1')
+    const descs = w.findAll('[data-testid="description"]')
+    expect(descs).toHaveLength(3)
+    await descs[2].setValue('a bench')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(addMeanings).toHaveBeenCalledTimes(1)
+    expect(addMeanings).toHaveBeenCalledWith(1, [
+      { partOfSpeech: null, description: 'a bench', examples: [], alsoAccept: [] },
+    ])
+  })
+
+  it('deletes a meaning after confirm', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.mocked(deleteMeaning).mockResolvedValue({ word: word(1, 'bank', [bank.meanings[0]]), deletedWordId: null })
+    const { w } = await mountView('/words/1/edit')
+    await button(w, 'Delete this meaning')[1].trigger('click')
+    await flushPromises()
+    expect(deleteMeaning).toHaveBeenCalledWith(11)
+    expect(wordsState.words[0].meanings).toHaveLength(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('removes the word and goes to the list when the last meaning is deleted', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const solo = word(2, 'apple', [meaning({ id: 20, wordId: 2 })])
+    wordsState.words = [solo]
+    vi.mocked(deleteMeaning).mockResolvedValue({ word: null, deletedWordId: 2 })
+    const { w, router } = await mountView('/words/2/edit')
+    await button(w, 'Delete this meaning')[0].trigger('click')
+    await flushPromises()
+    expect(wordsState.words).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/words')
+    vi.unstubAllGlobals()
+  })
+
+  it('shows Loading… then Word not found', async () => {
+    wordsState.status = 'loading'
+    const { w } = await mountView('/words/99/edit')
+    expect(w.text()).toContain('Loading…')
+    wordsState.status = 'ready'
+    await flushPromises()
+    expect(w.text()).toContain('Word not found')
+  })
+
+  it('shows an inline error and keeps the form on a network failure', async () => {
+    vi.mocked(createWord).mockRejectedValue(new ApiError('network'))
+    const { w } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('x')
+    await w.find('[data-testid="description"]').setValue('y')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Network error')
+    expect((w.find('[data-testid="word-input"]').element as HTMLInputElement).value).toBe('x')
+  })
+
+  it('sets autocorrect-off attributes on the word and also-accept inputs', async () => {
+    const { w } = await mountView('/words/new')
+    for (const sel of ['[data-testid="word-input"]', '[data-testid="also-accept"]']) {
+      const el = w.find(sel)
+      expect(el.attributes('autocapitalize')).toBe('off')
+      expect(el.attributes('autocorrect')).toBe('off')
+      expect(el.attributes('spellcheck')).toBe('false')
+    }
+  })
+})
