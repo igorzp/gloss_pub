@@ -22,21 +22,23 @@ export async function loadWords(api: Pick<typeof wordsApi, 'getBootstrap'> = wor
   const mutations = mutationSeq
   const prev = wordsState.status
   if (prev !== 'ready') wordsState.status = 'loading'
-  const stale = () => seq !== loadSeq || mutations !== mutationSeq
+  const superseded = () => seq !== loadSeq
+  const mutated = () => mutations !== mutationSeq
   try {
     const r = await api.getBootstrap()
-    if (stale()) {
-      if (seq === loadSeq) wordsState.status = prev
-      return
-    }
+    if (superseded()) return
+    if (mutated()) return loadWords(api)
     wordsState.words = sortWords(r.words)
     wordsState.settings = r.settings
     wordsState.error = null
     wordsState.status = 'ready'
   } catch (e) {
-    if (seq === loadSeq) wordsState.status = prev
-    if (!(e instanceof ApiError)) throw e
-    if (stale()) return
+    if (!(e instanceof ApiError)) {
+      if (!superseded()) wordsState.status = wordsState.settings ? 'ready' : 'idle'
+      throw e
+    }
+    if (superseded()) return
+    if (mutated()) return loadWords(api)
     wordsState.error = e
     wordsState.status = prev === 'ready' ? 'ready' : 'error'
   }

@@ -54,26 +54,36 @@ describe('words store', () => {
 
 function deferred<T>() {
   let resolve!: (v: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 const settings = { dailyLearning: 10, queueSize: 15 }
 
 describe('stale refresh guards', () => {
   it('upsert during a load survives the stale response', async () => {
     const d = deferred<{ words: ReturnType<typeof word>[]; settings: typeof settings }>()
-    const p = loadWords({ getBootstrap: () => d.promise } as never)
+    let n = 0
+    const p = loadWords({
+      getBootstrap: () => (++n === 1 ? d.promise : Promise.resolve({ words: [word(1, 'old'), word(9, 'new')], settings })),
+    } as never)
     upsertWord(word(9, 'new'))
     d.resolve({ words: [word(1, 'old')], settings })
     await p
-    expect(names()).toEqual(['new'])
+    expect(names()).toEqual(['new', 'old'])
   })
 
   it('remove during a load is not undone', async () => {
     wordsState.words = [word(1, 'a'), word(2, 'b')]
     wordsState.status = 'ready'
     const d = deferred<{ words: ReturnType<typeof word>[]; settings: typeof settings }>()
-    const p = loadWords({ getBootstrap: () => d.promise } as never)
+    let n = 0
+    const p = loadWords({
+      getBootstrap: () => (++n === 1 ? d.promise : Promise.resolve({ words: [word(2, 'b')], settings })),
+    } as never)
     removeWord(1)
     d.resolve({ words: [word(1, 'a'), word(2, 'b')], settings })
     await p
@@ -106,6 +116,64 @@ describe('stale refresh guards', () => {
   it('non-ApiError is rethrown and status restored', async () => {
     const boom = new Error('bug')
     await expect(loadWords({ getBootstrap: async () => { throw boom } } as never)).rejects.toBe(boom)
+    expect(wordsState.status).toBe('idle')
+  })
+})
+
+describe('discarded loads are re-run', () => {
+  type R = { words: ReturnType<typeof word>[]; settings: typeof settings }
+
+  it('first load discarded by a mutation re-runs and ends ready', async () => {
+    const d = deferred<R>()
+    let calls = 0
+    const api = {
+      getBootstrap: () => (++calls === 1 ? d.promise : Promise.resolve({ words: [word(1, 'old'), word(9, 'new')], settings })),
+    }
+    const p = loadWords(api as never)
+    upsertWord(word(9, 'new'))
+    d.resolve({ words: [word(1, 'old')], settings })
+    await p
+    expect(calls).toBe(2)
+    expect(wordsState.status).toBe('ready')
+    expect(wordsState.settings).toEqual(settings)
+    expect(names()).toEqual(['new', 'old'])
+  })
+
+  it('overlapping loads plus a mutation end ready', async () => {
+    const a = deferred<R>()
+    const b = deferred<R>()
+    const pa = loadWords({ getBootstrap: () => a.promise } as never)
+    const pb = loadWords({
+      getBootstrap: (() => {
+        let n = 0
+        return () => (++n === 1 ? b.promise : Promise.resolve({ words: [word(2, 'B')], settings }))
+      })(),
+    } as never)
+    upsertWord(word(5, 'mid'))
+    a.resolve({ words: [word(1, 'A')], settings })
+    b.resolve({ words: [word(2, 'B')], settings })
+    await Promise.all([pa, pb])
+    expect(wordsState.status).toBe('ready')
+    expect(names()).toEqual(['B'])
+  })
+
+  it('non-ApiError from a superseded load never leaves status loading', async () => {
+    const a = deferred<R>()
+    const b = deferred<R>()
+    const boom = new Error('bug')
+    const pa = loadWords({ getBootstrap: () => a.promise } as never)
+    const pb = loadWords({ getBootstrap: () => b.promise } as never)
+    a.promise.catch(() => {})
+    const ra = expect(pa).rejects.toBe(boom)
+    a.reject(boom)
+    await ra
+    b.resolve({ words: [word(2, 'B')], settings })
+    await pb
+    expect(wordsState.status).toBe('ready')
+  })
+
+  it('non-ApiError from the newest load restores status', async () => {
+    await expect(loadWords({ getBootstrap: async () => { throw new Error('x') } } as never)).rejects.toThrow('x')
     expect(wordsState.status).toBe('idle')
   })
 })
