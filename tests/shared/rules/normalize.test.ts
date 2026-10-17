@@ -12,4 +12,8 @@ describe('normalizeAnswer', () => {
     expect(normalizeAnswer('to abandon')).toBe('to abandon')
     expect(normalizeAnswer('tomato', { stripTo: true })).toBe('tomato')
   })
+  it('applies NFC first', () => {
+    expect(normalizeAnswer('cafe\u0301')).toBe(normalizeAnswer('caf\u00e9'))
+    expect(normalizeAnswer('cafe\u0301')).toBe('caf\u00e9')
+  })
 })

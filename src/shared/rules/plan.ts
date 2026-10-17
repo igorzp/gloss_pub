@@ -1,5 +1,6 @@
 import type { CardMode, LocalDate, Meaning, Settings } from '../types'
-import { MAX_REVIEWS_PER_DAY } from './constants'
+import { CHOOSE_OPTION_COUNT, MAX_REVIEWS_PER_DAY } from './constants'
+import { promoteToLearning } from './progression'
 
 export type PlanItemKind = 'review' | 'learning' | 'intro'
 export interface PlanItem {
@@ -8,8 +9,6 @@ export interface PlanItem {
   kind: PlanItemKind
   mode: CardMode
 }
-
-const MIN_WORDS_FOR_CHOOSE = 4 // same threshold as canChoose
 
 function cmpStr(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
@@ -32,6 +31,41 @@ function cmpNewOrder(a: Meaning, b: Meaning): number {
     return cmpStr(bn, an) // descending
   }
   return cmpStr(a.createdAt, b.createdAt) || a.id - b.id
+}
+
+/**
+ * Order-preserving greedy: repeatedly take the earliest remaining item whose word differs from the
+ * previous one and that leaves the remainder arrangeable. Never leaves two same-word items adjacent
+ * when some valid order exists; otherwise degrades to the earliest non-conflicting (then earliest) item.
+ */
+function spreadSameWord(input: PlanItem[]): PlanItem[] {
+  const remaining = input.slice()
+  const cnt = new Map<number, number>()
+  for (const it of remaining) cnt.set(it.wordId, (cnt.get(it.wordId) ?? 0) + 1)
+
+  const arrangeableAfter = (x: PlanItem): boolean => {
+    const r = remaining.length - 1
+    const ceil = Math.ceil(r / 2)
+    for (const [w, c] of cnt) {
+      const after = w === x.wordId ? c - 1 : c
+      if (after > ceil) return false
+      if (w === x.wordId && after > Math.floor(r / 2)) return false
+    }
+    return true
+  }
+
+  const out: PlanItem[] = []
+  let prev: number | null = null
+  while (remaining.length > 0) {
+    let idx = remaining.findIndex((x) => x.wordId !== prev && arrangeableAfter(x))
+    if (idx === -1) idx = remaining.findIndex((x) => x.wordId !== prev)
+    if (idx === -1) idx = 0
+    const [x] = remaining.splice(idx, 1)
+    cnt.set(x.wordId, cnt.get(x.wordId)! - 1)
+    out.push(x)
+    prev = x.wordId
+  }
+  return out
 }
 
 export function buildDailyPlan(
@@ -59,16 +93,10 @@ export function buildDailyPlan(
     .sort((a, b) => cmpStr(a.progress.dueDate!, b.progress.dueDate!) || a.id - b.id)
     .slice(0, MAX_REVIEWS_PER_DAY)
 
-  // 3. Learning (promoted treated as learning L1, never studied; inputs not mutated)
+  // 3. Learning (promoted copies are learning L1 via promoteToLearning; inputs not mutated)
   const promotedAsLearning: Meaning[] = promoted.map((m) => ({
     ...m,
-    progress: {
-      ...m.progress,
-      stage: 'learning',
-      level: 1,
-      enteredLearningDate: today,
-      firstStudiedDate: null,
-    },
+    progress: promoteToLearning(m.progress, today),
   }))
   const pool = [...learningNow, ...promotedAsLearning]
   const intros = pool
@@ -86,7 +114,7 @@ export function buildDailyPlan(
         a.id - b.id,
     )
 
-  const chooseOk = new Set(meanings.map((m) => m.wordId)).size >= MIN_WORDS_FOR_CHOOSE
+  const chooseOk = new Set(meanings.map((m) => m.wordId)).size >= CHOOSE_OPTION_COUNT
   const fix = (mode: CardMode): CardMode => (mode === 'choose' && !chooseOk ? 'write' : mode)
 
   const learningItems: PlanItem[] = [
@@ -101,19 +129,10 @@ export function buildDailyPlan(
     ),
   ].slice(0, settings.dailyLearning)
 
-  // 4. Order + adjacency pass
-  const items: PlanItem[] = [
+  // 4. Order: reviews first, then learning, then spread same-word items apart
+  const items = spreadSameWord([
     ...reviews.map((m): PlanItem => ({ meaningId: m.id, wordId: m.wordId, kind: 'review', mode: 'write' })),
     ...learningItems,
-  ]
-  for (let i = 1; i < items.length; i++) {
-    if (items[i].wordId !== items[i - 1].wordId) continue
-    for (let j = i + 1; j < items.length; j++) {
-      if (items[j].wordId !== items[i - 1].wordId) {
-        ;[items[i], items[j]] = [items[j], items[i]]
-        break
-      }
-    }
-  }
+  ])
   return { promote, items }
 }

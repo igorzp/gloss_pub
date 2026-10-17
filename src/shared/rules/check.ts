@@ -3,14 +3,22 @@ import { ALMOST_MIN_LENGTH } from './constants'
 import { normalizeAnswer } from './normalize'
 import { isOneEdit } from './typo'
 
+/**
+ * `wrong.expected` is the target word's text. `almost.expected` is the accepted form
+ * (the word's text or an also-accept form) that the answer was one edit away from.
+ */
 export type CheckResult =
   | { kind: 'correct' }
   | { kind: 'almost'; expected: string }
   | { kind: 'another-word'; wordId: number }
   | { kind: 'wrong'; expected: string }
 
-export function acceptedForms(word: Word, meaning: Meaning): string[] {
-  return [word.text, ...meaning.alsoAccept].filter((f) => f.trim() !== '')
+/** The word's text plus the also-accept forms of all its meanings (trimmed, empties dropped, de-duplicated). */
+export function acceptedForms(word: Word): string[] {
+  const forms = [word.text, ...word.meanings.flatMap((m) => m.alsoAccept)]
+    .map((f) => f.trim())
+    .filter((f) => f !== '')
+  return [...new Set(forms)]
 }
 
 export function checkWritten(raw: string, target: Meaning, words: Word[]): CheckResult {
@@ -25,26 +33,24 @@ export function checkWritten(raw: string, target: Meaning, words: Word[]): Check
   if (answerPlain === '') return wrong
 
   const answer = targetStrip ? answerStripped : answerPlain
-  const forms = acceptedForms(targetWord, target)
-    .map((f) => normalizeAnswer(f, { stripTo: targetStrip }))
-    .filter((f) => f !== '')
-  if (forms.includes(answer)) return { kind: 'correct' }
+  const forms = acceptedForms(targetWord)
+    .map((original) => ({ original, norm: normalizeAnswer(original, { stripTo: targetStrip }) }))
+    .filter((f) => f.norm !== '')
+  if (forms.some((f) => f.norm === answer)) return { kind: 'correct' }
 
   for (const other of words) {
     if (other.id === targetWord.id) continue
     const strip = other.meanings.some((m) => m.partOfSpeech === 'verb')
     const otherAnswer = strip ? answerStripped : answerPlain
-    const otherForms = [other.text, ...other.meanings.flatMap((m) => m.alsoAccept)]
+    const otherForms = acceptedForms(other)
       .map((f) => normalizeAnswer(f, { stripTo: strip }))
       .filter((f) => f !== '')
     if (otherForms.includes(otherAnswer)) return { kind: 'another-word', wordId: other.id }
   }
 
-  if (
-    normalizeAnswer(targetWord.text, { stripTo: targetStrip }).length >= ALMOST_MIN_LENGTH &&
-    forms.some((f) => f.length >= ALMOST_MIN_LENGTH && isOneEdit(answer, f))
-  ) {
-    return { kind: 'almost', expected }
+  if (normalizeAnswer(targetWord.text, { stripTo: targetStrip }).length >= ALMOST_MIN_LENGTH) {
+    const near = forms.find((f) => f.norm.length >= ALMOST_MIN_LENGTH && isOneEdit(answer, f.norm))
+    if (near) return { kind: 'almost', expected: near.original }
   }
   return wrong
 }

@@ -1,4 +1,5 @@
 import { canChoose, chooseOptions } from '../../../src/shared/rules/choose'
+import { CHOOSE_OPTION_COUNT } from '../../../src/shared/rules/constants'
 import { meaning, word } from '../factories'
 
 function lcg(seed: number): () => number {
@@ -18,6 +19,10 @@ describe('canChoose', () => {
   it('needs at least 4 words', () => {
     expect(canChoose(nouns(3))).toBe(false)
     expect(canChoose(nouns(4))).toBe(true)
+  })
+  it('uses CHOOSE_OPTION_COUNT = 4', () => {
+    expect(CHOOSE_OPTION_COUNT).toBe(4)
+    expect(canChoose(nouns(CHOOSE_OPTION_COUNT - 1))).toBe(false)
   })
 })
 

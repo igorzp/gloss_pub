@@ -102,13 +102,16 @@ Pure functions with no I/O, imported by both the Vue app and the Worker. This is
 
 | Function area | Covers (see PRODUCT_SPEC section) |
 |---|---|
-| `normalizeAnswer` | Case, trimming, repeated spaces, curly vs straight apostrophes, leading `to ` for verbs (§4 Write) |
-| `checkAnswer(raw, meaning, allWords)` | Correct / Almost / Another word / Wrong. "Almost" = one-edit Damerau-Levenshtein on 4+ letter targets. "Another word" = the normalized answer matches a *different* word or its also-accept forms (§4) |
-| `blankExamples` | Whole-word, case-insensitive replacement of the word and its also-accept forms (§3) |
-| `parseHints` / `stripHints` | `[...]` translation hints in descriptions (§3) |
-| `pickDistractors` | 3 different words, same part of speech preferred, fallback to Write when there are fewer than 4 words (§4 Choose) |
-| `applyAnswer(progress, result, usedHint, localDate)` | The progression state machine below (§5) |
-| `buildDailyPlan(allProgress, settings, localDate)` | Today's ordered item list (§6) |
+| `normalizeAnswer` | Unicode NFC, case, trimming, repeated spaces, curly vs straight apostrophes, leading `to ` for verbs (§4 Write) |
+| `checkWritten(raw, meaning, allWords)` / `checkChoice(chosenWordId, meaning)` / `toAnswerResult` | Correct / Almost / Another word / Wrong. "Almost" = one-edit Damerau-Levenshtein on 4+ letter targets. "Another word" = the normalized answer matches a *different* word or its also-accept forms (§4). `toAnswerResult` maps a check to what is sent (`null` for Another word) |
+| `acceptedForms(word)` | The word's text plus the also-accept forms of all its meanings |
+| `blankExamples(examples, forms)` | Whole-word, case-insensitive replacement of the word and its also-accept forms, with the same apostrophe and whitespace folding as `normalizeAnswer` (§3) |
+| `splitDescription` / `translationHints` / `stripHints` / `writeHints` | `[...]` translation hints in descriptions, and the Write-mode hints (§3, §4) |
+| `chooseOptions(meaning, words, rng)` / `canChoose(words)` | 3 different words, same part of speech preferred, fallback to Write when there are fewer than 4 words (§4 Choose) |
+| `applyAnswer(p, {result, usedHint}, today)` → `{progress, counted, transition}` | The progression state machine below (§5) |
+| `promoteToLearning(p, today)` | New → Learning L1, `entered_learning_date = today` (§6 step 1) |
+| `buildDailyPlan(meanings, settings, today)` → `{promote, items}` | Today's ordered item list (§6) |
+| `parseAlsoAccept` / `parseExamples` | Splitting the stored comma-separated also-accept text and one-per-line examples |
 | Date helpers | `YYYY-MM-DD` local-date strings and day arithmetic, never `Date` objects with times |
 
 ### 4.1 Progression state machine (`applyAnswer`)
@@ -125,6 +128,8 @@ Only answers from the daily session reach this. `result` is one of `correct | al
 - Intervals: `[1, 3, 7, 14, 30]` days, counted from the date of the last correct review.
 - "At most one counted correct per meaning per day" is enforced with `lastCountedDate`. A second correct answer the same day is stored but doesn't count.
 - Lifetime `correctCount` / `wrongCount` and the answer log record every daily-session answer, counted or not. *(my call: "Almost" and hinted answers are logged but count as neither correct nor wrong in the totals, matching the spec's wording.)*
+- `transition` reports what an answer changed: `level-up` (L1 → L2), `graduated` (L2 → Review), `step-up` (Review step *n* → *n+1*), `known` (last Review step → Known), `back-to-learning` (wrong in Review/Known), otherwise `null` (including Known rescheduling on a correct answer).
+- Also-accept forms apply to **all meanings of a word**, not only the meaning they were entered on. *(controller ruling; owner can revisit.)*
 
 ---
 
@@ -172,7 +177,7 @@ answers (                                -- daily-session answers only
   raw_answer    TEXT NOT NULL,
   result        TEXT NOT NULL,            -- correct | almost | wrong
   used_hint     INTEGER NOT NULL,         -- 0/1
-  counted       INTEGER NOT NULL,         -- 0/1, whether it changed progression
+  counted       INTEGER NOT NULL,         -- 0/1, 1 if it was a countable correct or a wrong answer
   created_at    TEXT NOT NULL
 )
 
@@ -218,13 +223,13 @@ Notes:
 
 1. The app opens and calls `GET /api/today`. This only **reads**: it returns today's plan and position if one exists, otherwise a preview (how many reviews are due and how many Learning meanings are waiting). Opening the app never builds a plan.
 2. Tapping **Start** calls `POST /api/today/start`. If no non-empty plan exists for that local date, the API builds one in a single transaction (owner's decision: build on Start, not on open):
-   1. **Refill the Learning queue:** while Learning count < `queue_size`, move the next New meaning in (`learn_next_at` first, newest first, then oldest `created_at`). Set `stage=learning, level=1, entered_learning_date=today`.
+   1. **Refill the Learning queue:** while Learning count < `queue_size`, move the next New meaning in (`learn_next_at` first, newest first, then oldest `created_at`). Set `stage=learning, level=1, entered_learning_date=today`. Learning can exceed `queue_size` after wrong reviews send meanings back; promotion then pauses until it drops below `queue_size`.
    2. **Reviews:** Review and Known meanings with `due_date <= today`, oldest due first, up to 30. The rest carry over naturally because they stay due.
    3. **Learning, up to `daily_learning` cards** (owner's decision on selection):
       - **Just moved in first:** meanings that have never been studied (`first_studied_date IS NULL`) always get a place, as `kind=intro` (flashcard, then Choose). If there are more of these than places, the oldest `entered_learning_date` goes first.
       - **The remaining places rotate:** least recently asked first (`last_asked_date` NULL or oldest), with ties broken by `entered_learning_date`.
       - L1 → Choose, L2 → Write.
-   4. **Order:** reviews first, then learning, then a pass to make sure two meanings of the same word are never adjacent.
+   4. **Order:** reviews first, then learning, then an order-preserving pass that keeps two meanings of the same word from being adjacent whenever any such order exists.
    5. Store the plan, and set `last_asked_date = today` on every learning meaning in it.
 3. **If the built plan is empty** (nothing due, nothing in Learning), nothing is stored, and the next tap on Start tries again. So words added later in the day can be studied the same day (owner's decision).
 4. Once a non-empty plan exists, it is **fixed for the day.** Reopening the app, or switching devices, resumes at the first unanswered item. Graduations and words added after that point affect tomorrow's plan. *(my call: this keeps "each meaning asked once per session" simple and the same on both devices.)*

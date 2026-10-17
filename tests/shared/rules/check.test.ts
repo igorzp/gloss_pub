@@ -1,4 +1,4 @@
-import { checkChoice, checkWritten, toAnswerResult } from '../../../src/shared/rules/check'
+import { acceptedForms, checkChoice, checkWritten, toAnswerResult } from '../../../src/shared/rules/check'
 import { meaning, word } from '../factories'
 
 const bank = word('bank', [
@@ -49,6 +49,38 @@ describe('checkWritten', () => {
   })
   it('normalizes curly apostrophes', () => {
     expect(checkWritten('o’clock', oclock.meanings[0], words)).toEqual({ kind: 'correct' })
+  })
+  it("another word matched via that word's alsoAccept form", () => {
+    expect(checkWritten('reluctantly', bank.meanings[0], words)).toEqual({
+      kind: 'another-word',
+      wordId: reluctant.id,
+    })
+  })
+  it('another word that is a verb, answered with a leading "to "', () => {
+    expect(checkWritten('to abandon', bank.meanings[0], words)).toEqual({
+      kind: 'another-word',
+      wordId: abandon.id,
+    })
+  })
+  it('almost via an alsoAccept form returns that form as expected', () => {
+    expect(checkWritten('reluctantlx', reluctant.meanings[0], words)).toEqual({
+      kind: 'almost',
+      expected: 'reluctantly',
+    })
+  })
+  it("accepts another meaning's alsoAccept form for the target", () => {
+    const run = word('run', [meaning({ alsoAccept: ['ran'] }), meaning({ alsoAccept: [] })])
+    expect(checkWritten('ran', run.meanings[1], [run, ...words])).toEqual({ kind: 'correct' })
+  })
+})
+
+describe('acceptedForms', () => {
+  it('returns the word plus alsoAccept of all meanings, deduplicated, empties dropped', () => {
+    const run = word('run', [
+      meaning({ alsoAccept: ['ran', ''] }),
+      meaning({ alsoAccept: ['runs', 'ran', '  '] }),
+    ])
+    expect(acceptedForms(run)).toEqual(['run', 'ran', 'runs'])
   })
 })
 

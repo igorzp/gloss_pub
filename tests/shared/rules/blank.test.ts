@@ -22,4 +22,17 @@ describe('blankExamples', () => {
   it('ignores empty forms and picks matching phrase', () => {
     expect(blankExamples(['He gave up.'], ['give up', 'gave up', ''])).toEqual(['He ______.'])
   })
+  it('matches any apostrophe variant', () => {
+    expect(blankExamples(['At five o’clock.'], ["o'clock"])).toEqual(['At five ______.'])
+  })
+  it('trims forms', () => {
+    expect(blankExamples(['I run daily.'], [' run'])).toEqual(['I ______ daily.'])
+  })
+  it('matches any whitespace run inside a phrase', () => {
+    expect(blankExamples(['He gave  up.'], ['gave up'])).toEqual(['He ______.'])
+  })
+  it('uses Unicode letter/number word boundaries', () => {
+    expect(blankExamples(['банк bank'], ['bank'])).toEqual(['банк ______'])
+    expect(blankExamples(['bank2 bank'], ['bank'])).toEqual(['bank2 ______'])
+  })
 })

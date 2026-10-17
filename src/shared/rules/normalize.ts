@@ -1,5 +1,6 @@
 export function normalizeAnswer(raw: string, opts: { stripTo?: boolean } = {}): string {
   let s = raw
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[’‘ʼ′]/g, "'")
     .trim()

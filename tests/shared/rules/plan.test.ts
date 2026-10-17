@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildDailyPlan } from '../../../src/shared/rules/plan'
-import type { Settings } from '../../../src/shared/types'
+import type { PlanItem } from '../../../src/shared/rules/plan'
+import type { Meaning, Settings } from '../../../src/shared/types'
 import { meaning } from '../factories'
 
 const today = '2026-10-17'
@@ -22,6 +23,18 @@ function learning(id: number, extra: Record<string, unknown> = {}) {
 
 function due(id: number, dueDate: string, extra: Record<string, unknown> = {}) {
   return meaning({ id, progress: { stage: 'review', level: null, reviewStep: 0, dueDate, ...extra } })
+}
+
+function lcg(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+function noAdjacent(items: PlanItem[]) {
+  for (let i = 1; i < items.length; i++) expect(items[i].wordId).not.toBe(items[i - 1].wordId)
 }
 
 describe('buildDailyPlan', () => {
@@ -142,5 +155,105 @@ describe('buildDailyPlan', () => {
     expect(plan.promote).toEqual([1, 2])
     expect(ms.every((m) => m.progress.stage === 'new')).toBe(true)
     expect(ms.every((m) => m.progress.enteredLearningDate === null)).toBe(true)
+  })
+
+  it('reviews ordered by dueDate then id, regardless of input order', () => {
+    const ms = [
+      learning(1),
+      due(5, '2026-10-15'),
+      due(4, '2026-10-10'),
+      due(7, '2026-10-05'),
+      due(6, '2026-10-05'),
+    ]
+    expect(buildDailyPlan(ms, settings, today).items.map((i) => i.meaningId)).toEqual([6, 7, 4, 5, 1])
+  })
+
+  it('learning above queue size promotes nothing', () => {
+    const ms = [
+      ...Array.from({ length: 16 }, (_, i) => learning(i + 1)),
+      meaning({ id: 101 }),
+      meaning({ id: 102 }),
+      meaning({ id: 103 }),
+    ]
+    expect(buildDailyPlan(ms, settings, today).promote).toEqual([])
+  })
+
+  it('adjacency: tail case with two promoted meanings of the same word', () => {
+    const ms = [
+      meaning({ id: 1, wordId: 1 }),
+      meaning({ id: 2, wordId: 2 }),
+      meaning({ id: 3, wordId: 3 }),
+      meaning({ id: 4, wordId: 4 }),
+      meaning({ id: 5, wordId: 4 }),
+    ]
+    const plan = buildDailyPlan(ms, settings, today)
+    expect(plan.promote).toEqual([1, 2, 3, 4, 5])
+    expect(plan.items).toHaveLength(5)
+    expect(plan.items.every((i) => i.kind === 'intro')).toBe(true)
+    noAdjacent(plan.items)
+  })
+
+  it('adjacency: [A,A,A,B,B] -> A B A B A', () => {
+    const ms = [
+      meaning({ id: 1, wordId: 10, progress: { stage: 'review', reviewStep: 0, dueDate: '2026-10-01' } }),
+      meaning({ id: 2, wordId: 10, progress: { stage: 'review', reviewStep: 0, dueDate: '2026-10-02' } }),
+      meaning({ id: 3, wordId: 10, progress: { stage: 'review', reviewStep: 0, dueDate: '2026-10-03' } }),
+      meaning({ id: 4, wordId: 11, progress: { stage: 'review', reviewStep: 0, dueDate: '2026-10-04' } }),
+      meaning({ id: 5, wordId: 11, progress: { stage: 'review', reviewStep: 0, dueDate: '2026-10-05' } }),
+    ]
+    const items = buildDailyPlan(ms, settings, today).items
+    expect(items.map((i) => i.wordId)).toEqual([10, 11, 10, 11, 10])
+    expect(items.map((i) => i.meaningId)).toEqual([1, 4, 2, 5, 3])
+  })
+
+  it('adjacency: only two learning meanings of one word keep their order', () => {
+    const ms = [
+      learning(1, { lastAskedDate: '2026-10-10' }),
+      learning(2, { lastAskedDate: '2026-10-11' }),
+    ].map((m) => ({ ...m, wordId: 10 }))
+    expect(buildDailyPlan(ms, settings, today).items.map((i) => i.meaningId)).toEqual([1, 2])
+  })
+
+  it('adjacency: original order unchanged when there is no conflict', () => {
+    const ms = [
+      learning(1, { lastAskedDate: '2026-10-10' }),
+      learning(2, { lastAskedDate: '2026-10-11' }),
+      due(3, '2026-10-05'),
+      due(4, '2026-10-01'),
+    ]
+    const items = buildDailyPlan(ms, settings, today).items
+    expect(items.map((i) => i.meaningId)).toEqual([4, 3, 1, 2])
+    expect(items.map((i) => i.kind)).toEqual(['review', 'review', 'learning', 'learning'])
+  })
+
+  it('adjacency property: never adjacent when an arrangement exists; always a permutation', () => {
+    const rng = lcg(20261017)
+    const big: Settings = { dailyLearning: 100, queueSize: 100 }
+    let checked = 0
+    for (let run = 0; run < 200; run++) {
+      const nWords = 1 + Math.floor(rng() * 4)
+      const n = 2 + Math.floor(rng() * 11)
+      const ms: Meaning[] = []
+      for (let k = 0; k < n; k++) {
+        const id = run * 100 + k + 1
+        const wordId = 1000 + Math.floor(rng() * nWords)
+        const base =
+          rng() < 0.5
+            ? due(id, `2026-10-${String(1 + Math.floor(rng() * 17)).padStart(2, '0')}`)
+            : learning(id, { lastAskedDate: `2026-10-${String(1 + Math.floor(rng() * 16)).padStart(2, '0')}` })
+        ms.push({ ...base, wordId })
+      }
+      const items = buildDailyPlan(ms, big, today).items
+      expect(items.map((i) => i.meaningId).sort((a, b) => a - b)).toEqual(
+        ms.map((m) => m.id).sort((a, b) => a - b),
+      )
+      const counts = new Map<number, number>()
+      for (const m of ms) counts.set(m.wordId, (counts.get(m.wordId) ?? 0) + 1)
+      if (Math.max(...counts.values()) <= Math.ceil(n / 2)) {
+        checked++
+        noAdjacent(items)
+      }
+    }
+    expect(checked).toBeGreaterThan(50)
   })
 })

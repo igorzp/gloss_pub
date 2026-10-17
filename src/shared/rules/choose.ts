@@ -1,9 +1,8 @@
 import type { Meaning, Word } from '../types'
-
-const OPTION_COUNT = 4
+import { CHOOSE_OPTION_COUNT } from './constants'
 
 export function canChoose(words: Word[]): boolean {
-  return words.length >= OPTION_COUNT
+  return words.length >= CHOOSE_OPTION_COUNT
 }
 
 function shuffle<T>(items: T[], rng: () => number): T[] {
@@ -25,6 +24,6 @@ export function chooseOptions(target: Meaning, words: Word[], rng: () => number)
   const same = pos === null ? [] : others.filter((w) => w.meanings.some((m) => m.partOfSpeech === pos))
   const rest = pos === null ? others : others.filter((w) => !same.includes(w))
 
-  const distractors = [...shuffle(same, rng), ...shuffle(rest, rng)].slice(0, OPTION_COUNT - 1)
+  const distractors = [...shuffle(same, rng), ...shuffle(rest, rng)].slice(0, CHOOSE_OPTION_COUNT - 1)
   return shuffle([correct, ...distractors], rng)
 }

@@ -4,3 +4,4 @@ export const MAX_REVIEWS_PER_DAY = 30
 export const LEVEL_TARGET = 2
 export const ALMOST_MIN_LENGTH = 4
 export const BLANK = '______'
+export const CHOOSE_OPTION_COUNT = 4
