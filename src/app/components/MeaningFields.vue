@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MeaningForm } from '../wordForm'
 
-defineProps<{ meaning: MeaningForm; index: number }>()
-defineEmits<{ remove: [] }>()
+defineProps<{ meaning: MeaningForm; index: number; disabled?: boolean; canDiscard?: boolean }>()
+defineEmits<{ remove: []; discard: [] }>()
 
 const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
 </script>
@@ -39,9 +39,10 @@ const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
       />
       <small>Comma-separated, e.g. ran, run</small>
     </label>
-    <button v-if="meaning.id !== null" type="button" class="danger" @click="$emit('remove')">
+    <button v-if="meaning.id !== null" type="button" class="danger" :disabled="disabled" @click="$emit('remove')">
       Delete this meaning
     </button>
+    <button v-else-if="canDiscard" type="button" @click="$emit('discard')">Remove</button>
   </fieldset>
 </template>
 

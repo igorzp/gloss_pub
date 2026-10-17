@@ -33,7 +33,9 @@ body {
 }
 button,
 .btn,
-input {
+input,
+select,
+textarea {
   font: inherit;
   font-size: 16px;
 }
@@ -53,6 +55,9 @@ button,
 }
 button.danger {
   color: #b00020;
+}
+select {
+  min-height: 44px;
 }
 input {
   min-height: 44px;

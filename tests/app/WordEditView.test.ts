@@ -95,6 +95,8 @@ describe('WordEditView', () => {
     await flushPromises()
     expect(renameWord).not.toHaveBeenCalled()
     expect(addMeanings).not.toHaveBeenCalled()
+    expect(updateMeaning).toHaveBeenCalledTimes(1)
+    expect(updateMeaning).not.toHaveBeenCalledWith(10, expect.anything())
     expect(updateMeaning).toHaveBeenCalledWith(11, {
       partOfSpeech: null, description: 'a financial institution', examples: [], alsoAccept: [],
     })
@@ -178,5 +180,75 @@ describe('WordEditView', () => {
       expect(el.attributes('autocorrect')).toBe('off')
       expect(el.attributes('spellcheck')).toBe('false')
     }
+  })
+
+  it('retries only the remaining calls after a partial failure (addMeanings failed)', async () => {
+    const updated = word(1, 'bank', [bank.meanings[0], { ...bank.meanings[1], description: 'changed' }])
+    vi.mocked(updateMeaning).mockResolvedValue({ word: updated })
+    vi.mocked(addMeanings).mockRejectedValueOnce(new ApiError('network')).mockResolvedValue({ word: updated })
+    const { w } = await mountView('/words/1/edit?add=1')
+    const descs = w.findAll('[data-testid="description"]')
+    await descs[1].setValue('changed')
+    await descs[2].setValue('a bench')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Some changes were saved; tap Save to retry the rest.')
+    expect(wordsState.words[0].meanings[1].description).toBe('changed')
+    vi.mocked(updateMeaning).mockClear()
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(updateMeaning).not.toHaveBeenCalled()
+    expect(renameWord).not.toHaveBeenCalled()
+    expect(addMeanings).toHaveBeenCalledTimes(2)
+    expect(addMeanings).toHaveBeenLastCalledWith(1, [
+      { partOfSpeech: null, description: 'a bench', examples: [], alsoAccept: [] },
+    ])
+  })
+
+  it('does not re-send a rename after updateMeaning failed', async () => {
+    vi.mocked(renameWord).mockResolvedValue({ word: word(1, 'Banc', bank.meanings) })
+    vi.mocked(updateMeaning).mockRejectedValueOnce(new ApiError('network')).mockResolvedValue({ word: bank })
+    const { w } = await mountView('/words/1/edit')
+    await w.find('[data-testid="word-input"]').setValue('Banc')
+    await w.findAll('[data-testid="description"]')[0].setValue('edited')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Some changes were saved; tap Save to retry the rest.')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(renameWord).toHaveBeenCalledTimes(1)
+    expect(updateMeaning).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes an unsaved block locally without confirm or API call', async () => {
+    const confirmFn = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirmFn)
+    const { w } = await mountView('/words/1/edit?add=1')
+    expect(button(w, 'Remove')).toHaveLength(1)
+    await button(w, 'Remove')[0].trigger('click')
+    expect(w.findAll('[data-testid="description"]')).toHaveLength(2)
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(addMeanings).not.toHaveBeenCalled()
+    expect(confirmFn).not.toHaveBeenCalled()
+    expect(deleteMeaning).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps at least one block in new-word mode', async () => {
+    const { w } = await mountView('/words/new')
+    expect(button(w, 'Remove')).toHaveLength(0)
+  })
+
+  it('disables meaning delete buttons while saving', async () => {
+    let release!: () => void
+    vi.mocked(updateMeaning).mockReturnValue(new Promise((r) => { release = () => r({ word: bank }) }))
+    const { w } = await mountView('/words/1/edit')
+    await w.findAll('[data-testid="description"]')[0].setValue('edited')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    for (const b of button(w, 'Delete this meaning')) expect(b.attributes('disabled')).toBeDefined()
+    release()
+    await flushPromises()
   })
 })

@@ -98,25 +98,30 @@ async function addToExisting() {
   }
 }
 
+function savedInput(m: Word['meanings'][number]) {
+  return meaningInputFromForm(formFromWord({ ...(original.value as Word), meanings: [m] }).meanings[0])
+}
+
 async function saveEdit() {
   const id = wordId.value as number
   const text = form.text.trim()
+  let progressed = false
+  const accept = (w: Word) => {
+    original.value = w
+    upsertWord(w)
+    progressed = true
+  }
   try {
-    let last: Word | null = null
-    if (original.value && text !== original.value.text) {
-      last = (await renameWord(id, text)).word
-      upsertWord(last)
-    }
+    if (original.value && text !== original.value.text) accept((await renameWord(id, text)).word)
     for (const m of form.meanings) {
       if (m.id === null) continue
-      last = (await updateMeaning(m.id, meaningInputFromForm(m))).word
-      upsertWord(last)
+      const saved = original.value?.meanings.find((x) => x.id === m.id)
+      const input = meaningInputFromForm(m)
+      if (saved && JSON.stringify(input) === JSON.stringify(savedInput(saved))) continue
+      accept((await updateMeaning(m.id, input)).word)
     }
     const fresh = form.meanings.filter((m) => m.id === null)
-    if (fresh.length > 0) {
-      last = (await addMeanings(id, fresh.map(meaningInputFromForm))).word
-      upsertWord(last)
-    }
+    if (fresh.length > 0) accept((await addMeanings(id, fresh.map(meaningInputFromForm))).word)
     await router.push(`/words?open=${id}`)
   } catch (e) {
     if (isConflict(e) && e instanceof ApiError && (e.body as { error?: string } | undefined)?.error === 'duplicate_word') {
@@ -124,7 +129,12 @@ async function saveEdit() {
     } else {
       message.value = messageFor(e)
     }
+    if (progressed) message.value += '. Some changes were saved; tap Save to retry the rest.'
   }
+}
+
+function discardBlock(i: number) {
+  form.meanings.splice(i, 1)
 }
 
 async function onDeleteMeaning(id: number) {
@@ -167,7 +177,10 @@ async function onDeleteMeaning(id: number) {
         :key="m.id ?? `new-${i}`"
         :meaning="m"
         :index="i"
+        :disabled="saving"
+        :can-discard="isEdit || form.meanings.length > 1"
         @remove="onDeleteMeaning(m.id as number)"
+        @discard="discardBlock(i)"
       />
       <button type="button" @click="form.meanings.push(emptyMeaningForm())">+ Add another meaning</button>
       <ul v-if="errors.length" class="errors">
