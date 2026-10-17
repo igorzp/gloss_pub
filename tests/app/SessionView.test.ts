@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import SessionView from '../../src/app/views/SessionView.vue'
 import { wordsState } from '../../src/app/store/words'
+import { wordsApi } from '../../src/app/wordsApi'
 import { ApiError } from '../../src/app/api'
 import { getSummary, getToday, postAnswer, startToday } from '../../src/app/sessionApi'
 import type { AnswerResponse, SummaryResponse, TodayItem, TodayResponse } from '../../src/shared/api'
@@ -10,6 +11,7 @@ import type { AnswerResult } from '../../src/shared/types'
 import { meaning, progress, word } from './fixtures'
 
 vi.mock('../../src/app/sessionApi')
+vi.mock('../../src/app/wordsApi')
 enableAutoUnmount(afterEach)
 
 const learning = progress({ stage: 'learning', level: 1 })
@@ -77,6 +79,8 @@ beforeEach(() => {
   vi.mocked(postAnswer).mockReset()
   vi.mocked(getSummary).mockReset()
   vi.mocked(getSummary).mockResolvedValue(summary)
+  vi.mocked(wordsApi.getBootstrap).mockReset()
+  vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3 } })
   wordsState.words = words
   wordsState.status = 'ready'
   wordsState.error = null
@@ -209,5 +213,73 @@ describe('SessionView edge cases', () => {
     const { w } = await mountView()
     expect(getSummary).toHaveBeenCalledTimes(1)
     expect(w.text()).toContain('✅ 1 correct · ❌ 0 wrong')
+  })
+})
+
+describe('SessionView fix round 1', () => {
+  it('lets the user answer again after a server another_word, reusing the id', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+    vi.mocked(postAnswer)
+      .mockRejectedValueOnce(new ApiError('http', 409, { error: 'another_word', wordId: 2 }))
+      .mockResolvedValueOnce(answer('correct'))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain("That's another word from your list. Which one is it?")
+    expect(w.text()).toContain('card 1 of 2')
+    expect(button(w, 'Next')).toBeUndefined()
+    expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
+    const input = w.get('input[aria-label="Your answer"]')
+    expect(input.attributes('readonly')).toBeUndefined()
+    await write(w, 'reluctant')
+    expect(postAnswer).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(postAnswer).mock.calls[1][0].id).toBe(vi.mocked(postAnswer).mock.calls[0][0].id)
+    expect(w.text()).not.toContain("That's another word from your list.")
+    expect(w.text()).toContain('✅ Correct')
+  })
+
+  it('does not skip on an unknown 409 code', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 409, { error: 'something_else' }))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain('card 1 of 2')
+    expect(w.text()).toContain("Couldn't save")
+    expect(button(w, 'Retry')).toBeDefined()
+  })
+
+  it('shows a words load error with Retry that reloads the words', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    wordsState.status = 'error'
+    wordsState.error = new ApiError('network')
+    const { w } = await mountView()
+    expect(w.text()).toContain("Couldn't load your words.")
+    expect(getToday).not.toHaveBeenCalled()
+    await button(w, 'Retry')!.trigger('click')
+    await flushPromises()
+    expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
+    expect(getToday).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('card 1 of 1')
+  })
+
+  it('shows an out-of-date message on a 400 with a way back to Today', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 400, { error: 'validation', issues: [] }))
+    const { w, router } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain('This session is out of date.')
+    expect(button(w, 'Retry')).toBeUndefined()
+    await button(w, 'Back to Today')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('does not start the plan after unmounting mid-load', async () => {
+    const d = deferred<TodayResponse>()
+    vi.mocked(getToday).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    w.unmount()
+    d.resolve(today(null))
+    await flushPromises()
+    expect(startToday).not.toHaveBeenCalled()
   })
 })

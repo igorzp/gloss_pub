@@ -83,6 +83,7 @@ describe('TodayView', () => {
     await button(w, 'Start')!.trigger('click')
     await flushPromises()
     expect(w.text()).toContain('Done for today 🎉')
+    expect(w.text()).not.toContain('reviews ·')
     expect(router.currentRoute.value.path).toBe('/')
   })
 
@@ -103,6 +104,7 @@ describe('TodayView', () => {
     vi.mocked(getToday).mockResolvedValue(today({ items: [item(1, { answered: true })], completed: true }))
     const { w } = await mountView()
     expect(w.text()).toContain('Done for today 🎉')
+    expect(w.text()).not.toContain('reviews ·')
     expect(button(w, 'Start')).toBeUndefined()
   })
 

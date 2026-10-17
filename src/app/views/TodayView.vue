@@ -90,7 +90,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
     <p v-if="!today && !error" class="muted">Loading…</p>
     <template v-if="today">
       <p v-if="today.streak > 0" class="streak">🔥 {{ today.streak }}-day streak</p>
-      <p v-if="counts" class="counts">{{ counts.reviews }} reviews · {{ counts.learning }} learning</p>
+      <p v-if="state !== 'done' && counts" class="counts">{{ counts.reviews }} reviews · {{ counts.learning }} learning</p>
       <button v-if="state === 'start'" type="button" class="primary" :disabled="starting" @click="start">Start</button>
       <button v-else-if="state === 'resume'" type="button" class="primary" @click="router.push('/session')">
         Resume ({{ unanswered.length }} left)

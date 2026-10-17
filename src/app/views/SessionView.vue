@@ -5,7 +5,7 @@ import { ApiError } from '../api'
 import { getSummary, getToday, postAnswer, startToday } from '../sessionApi'
 import { buildQueue, meaningNote, requeueWrong } from '../session/queue'
 import type { SessionCard } from '../session/queue'
-import { upsertMeaning, wordsState } from '../store/words'
+import { loadWords, upsertMeaning, wordsState } from '../store/words'
 import FlashCard from '../components/cards/FlashCard.vue'
 import ChooseCard from '../components/cards/ChooseCard.vue'
 import WriteCard from '../components/cards/WriteCard.vue'
@@ -22,7 +22,7 @@ interface Feedback {
   result: AnswerResult
   /** The accepted form the local check found the answer one edit away from, if it said almost. */
   localAlmost: string | null
-  status: 'pending' | 'acked' | 'error'
+  status: 'pending' | 'acked' | 'error' | 'stale'
   error: string
 }
 
@@ -33,6 +33,10 @@ const queue = ref<SessionCard[]>([])
 const index = ref(0)
 const feedback = ref<Feedback | null>(null)
 const summary = ref<SummaryResponse | null>(null)
+/** Set when the server said the answer is another word: the card is re-mounted unlocked. */
+const anotherWord = ref(false)
+const attempt = ref(0)
+const wordsError = computed(() => wordsState.status === 'error' && !date)
 let date = ''
 let pendingInput: AnswerInput | null = null
 let alive = true
@@ -71,6 +75,7 @@ async function load() {
   phase.value = 'loading'
   try {
     let t = await getToday()
+    if (!alive) return
     if (t.items === null) t = await startToday()
     if (!alive) return
     date = t.date
@@ -105,6 +110,8 @@ async function settle() {
 async function advance() {
   feedback.value = null
   pendingInput = null
+  anotherWord.value = false
+  attempt.value = 0
   index.value++
   await settle()
 }
@@ -127,6 +134,7 @@ function onAnswer(payload: ChoosePayload | WritePayload) {
     feedback.value = { result: local, localAlmost, status: 'acked', error: '' }
     return
   }
+  anotherWord.value = false
   feedback.value = { result: local, localAlmost, status: 'pending', error: '' }
   const { local: _local, ...rest } = payload
   pendingInput = { id: idFor(c.key), date, meaningId: c.meaningId, ...rest }
@@ -150,12 +158,31 @@ async function send(c: SessionCard) {
     if (!alive || card.value !== c) return
     const code = e instanceof ApiError ? (e.body as { error?: string } | undefined)?.error : undefined
     if (e instanceof ApiError && e.kind === 'http') {
-      // already_answered: done; not_found / not_in_plan / another_word: our copy is stale, skip.
-      if (e.status === 404 || (e.status === 409 && code !== undefined)) return advance()
+      // already_answered: done; not_found / not_in_plan: our copy is stale, skip.
+      if (e.status === 404 || (e.status === 409 && (code === 'already_answered' || code === 'not_in_plan'))) {
+        return advance()
+      }
+      if (e.status === 409 && code === 'another_word') {
+        // Nothing was stored, so the same id is reused when the user answers again.
+        feedback.value = null
+        pendingInput = null
+        anotherWord.value = true
+        attempt.value++
+        loadWords().catch(() => {})
+        return
+      }
+      if (e.status === 400) {
+        f.status = 'stale'
+        return
+      }
     }
     f.status = 'error'
     f.error = e instanceof ApiError && e.kind === 'network' ? "Couldn't save — check your connection" : "Couldn't save"
   }
+}
+
+function retryWords() {
+  loadWords().catch(() => {})
 }
 
 function retry() {
@@ -174,7 +201,11 @@ watch(
 
 <template>
   <main class="session">
-    <p v-if="phase === 'loading'" class="muted">Loading…</p>
+    <template v-if="wordsError">
+      <p role="alert" class="error">Couldn't load your words.</p>
+      <button type="button" @click="retryWords">Retry</button>
+    </template>
+    <p v-else-if="phase === 'loading'" class="muted">Loading…</p>
     <template v-else-if="phase === 'error'">
       <p role="alert" class="error">{{ loadError }}</p>
       <button type="button" @click="date ? settle() : load()">Retry</button>
@@ -183,7 +214,7 @@ watch(
       <p class="progress">card {{ index + 1 }} of {{ queue.length }}<span v-if="card.practice"> · practice</span></p>
       <FlashCard
         v-if="card.step === 'flashcard'"
-        :key="card.key"
+        :key="attempt ? `${card.key}:${attempt}` : card.key"
         :meaning="current.meaning"
         :word="current.word"
         :words="wordsState.words"
@@ -191,7 +222,7 @@ watch(
       />
       <ChooseCard
         v-else-if="card.step === 'choose'"
-        :key="card.key"
+        :key="attempt ? `${card.key}:${attempt}` : card.key"
         :meaning="current.meaning"
         :word="current.word"
         :words="wordsState.words"
@@ -199,12 +230,13 @@ watch(
       />
       <WriteCard
         v-else
-        :key="card.key"
+        :key="attempt ? `${card.key}:${attempt}` : card.key"
         :meaning="current.meaning"
         :word="current.word"
         :words="wordsState.words"
         @answer="onAnswer"
       />
+      <p v-if="anotherWord" role="status" class="another">That's another word from your list. Which one is it?</p>
       <div v-if="feedback" class="feedback">
         <p data-testid="feedback" :class="['result', feedback.result]">{{ feedbackText }}</p>
         <p class="word"><strong>{{ current.word.text }}</strong> <SpeakButton :text="current.word.text" /></p>
@@ -213,7 +245,11 @@ watch(
           <p role="alert" class="error">{{ feedback.error }}</p>
           <button type="button" @click="retry">Retry</button>
         </template>
-        <button type="button" class="primary" :disabled="feedback.status !== 'acked'" @click="advance">Next</button>
+        <template v-if="feedback.status === 'stale'">
+          <p role="alert" class="error">This session is out of date.</p>
+          <button type="button" class="primary" @click="router.push('/')">Back to Today</button>
+        </template>
+        <button v-else type="button" class="primary" :disabled="feedback.status !== 'acked'" @click="advance">Next</button>
       </div>
     </template>
     <SessionSummary v-else-if="phase === 'summary' && summary" :summary="summary" @done="router.push('/')" />
