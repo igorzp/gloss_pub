@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { speak } from '../../src/app/speech'
 
-function fakeSynth(voices: Array<{ lang: string; voiceURI?: string }>) {
+function fakeSynth(voices: Array<{ lang: string; voiceURI?: string }>, flags = { speaking: false, pending: false }) {
   const calls: string[] = []
   const spoken: Array<{ text: string; lang: string; voice: unknown }> = []
   const synth = {
+    ...flags,
     getVoices: () => voices,
     cancel: () => { calls.push('cancel') },
     speak: (u: { text: string; lang: string; voice: unknown }) => { calls.push('speak'); spoken.push(u) },
@@ -17,13 +18,22 @@ const store = (data: Record<string, string>) => ({ getItem: (k: string) => data[
 describe('speak', () => {
   const voices = [{ lang: 'ru-RU', voiceURI: 'r' }, { lang: 'en-GB', voiceURI: 'x' }]
 
-  it('cancels then speaks with the first English voice', () => {
+  it('speaks with the first English voice, without cancelling when idle', () => {
     const f = fakeSynth(voices)
     expect(speak('hello', f.synth, store({}))).toBe(true)
-    expect(f.calls).toEqual(['cancel', 'speak'])
+    expect(f.calls).toEqual(['speak'])
     expect(f.spoken[0].text).toBe('hello')
     expect(f.spoken[0].lang).toBe('en-US')
     expect(f.spoken[0].voice).toBe(voices[1])
+  })
+
+  it('cancels first while speaking or pending', () => {
+    const speaking = fakeSynth(voices, { speaking: true, pending: false })
+    speak('hi', speaking.synth, store({}))
+    expect(speaking.calls).toEqual(['cancel', 'speak'])
+    const pending = fakeSynth(voices, { speaking: false, pending: true })
+    speak('hi', pending.synth, store({}))
+    expect(pending.calls).toEqual(['cancel', 'speak'])
   })
 
   it('prefers the stored voice', () => {

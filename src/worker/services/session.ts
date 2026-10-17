@@ -2,9 +2,9 @@ import type { AnswerInput, AnswerResponse, SummaryResponse, TodayResponse } from
 import { checkChoice, checkWritten, toAnswerResult } from '../../shared/rules/check'
 import { addDays } from '../../shared/rules/dates'
 import { buildDailyPlan } from '../../shared/rules/plan'
-import { applyAnswer, promoteToLearning } from '../../shared/rules/progression'
+import { applyAnswer } from '../../shared/rules/progression'
 import { computeStreak } from '../../shared/rules/streak'
-import type { AnswerResult, LocalDate, Meaning, Progress } from '../../shared/types'
+import type { AnswerResult, LocalDate, Meaning } from '../../shared/types'
 import type { AnswerRepository, StoredAnswer } from '../repositories/answers'
 import type { MeaningRepository } from '../repositories/meanings'
 import type { PlanRepository } from '../repositories/plans'
@@ -13,6 +13,11 @@ import type { WordRepository } from '../repositories/words'
 import type { Result } from './words'
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+
+/** A pinned session date is accepted when it is today or yesterday (a session may cross midnight). */
+function isSessionDate(localDate: LocalDate, date: string): date is LocalDate {
+  return date === localDate || date === addDays(localDate, -1)
+}
 
 export class SessionService {
   private readonly db: D1Database
@@ -76,18 +81,11 @@ export class SessionService {
       return this.today(date)
     }
 
-    const byId = new Map(all.map((m) => [m.id, m]))
-    const updates = new Map<number, Progress>()
-    for (const id of plan.promote) updates.set(id, promoteToLearning(byId.get(id)!.progress, date))
-    for (const it of plan.items) {
-      if (it.kind === 'review') continue
-      const p = updates.get(it.meaningId) ?? byId.get(it.meaningId)!.progress
-      updates.set(it.meaningId, { ...p, lastAskedDate: date })
-    }
-
+    // Targeted writes only: a full-row progress write here could undo an answer or edit made meanwhile.
     try {
       await this.db.batch([
-        ...[...updates].map(([id, p]) => this.meanings.updateProgressStmt(id, p)),
+        ...plan.promote.map((id) => this.meanings.promoteStmt(id, date)),
+        ...plan.items.filter((it) => it.kind !== 'review').map((it) => this.meanings.setLastAskedStmt(it.meaningId, date)),
         ...this.plans.insertItemStmts(date, plan.items),
       ])
     } catch (e) {
@@ -99,7 +97,7 @@ export class SessionService {
   }
 
   async answer(localDate: LocalDate, input: AnswerInput): Promise<Result<AnswerResponse>> {
-    if (input.date !== localDate && input.date !== addDays(localDate, -1)) return { ok: false, error: 'bad_date' }
+    if (!isSessionDate(localDate, input.date)) return { ok: false, error: 'bad_date' }
 
     const stored = await this.answers.findById(input.id)
     if (stored) return this.replay(stored)
@@ -166,9 +164,11 @@ export class SessionService {
     return ok({ result, counted: applied.counted, transition: applied.transition, meaning: after, planComplete })
   }
 
-  async summary(date: LocalDate): Promise<SummaryResponse> {
+  /** The summary for the session's pinned `date` (today or yesterday); defaults to today. */
+  async summary(localDate: LocalDate, date: string = localDate): Promise<Result<SummaryResponse>> {
+    if (!isSessionDate(localDate, date)) return { ok: false, error: 'bad_date' }
     const [s, dates] = await Promise.all([this.answers.summaryForDate(date), this.plans.completionDates()])
-    return { date, ...s, streak: computeStreak(dates, date) }
+    return ok({ date, ...s, streak: computeStreak(dates, date) })
   }
 
   /** The stored outcome of an already-recorded answer, with the current meaning; writes nothing. */

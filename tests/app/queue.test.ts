@@ -45,6 +45,38 @@ describe('requeueWrong', () => {
     expect(out[1]).toEqual({ ...q[0], key: q[0].key + ':practice', graded: false, practice: true })
   })
 
+  it('does not place the practice card next to the same word when another position exists', () => {
+    const ws = [
+      word(1, 'w1', [meaning({ id: 1, wordId: 1 }), meaning({ id: 4, wordId: 1 })]),
+      ...[2, 3].map((i) => word(i, `w${i}`, [meaning({ id: i, wordId: i })])),
+    ]
+    const q = buildQueue(
+      [item(1, 1, 1, 'review', 'write'), item(2, 2, 2, 'review', 'write'), item(3, 3, 3, 'review', 'write'), item(4, 4, 1, 'review', 'write')],
+      ws,
+    )
+    const out = requeueWrong(q, q[0])
+    expect(out).toHaveLength(5)
+    const i = out.findIndex((c) => c.practice)
+    expect(i).toBeGreaterThanOrEqual(2)
+    expect(out[i - 1].wordId).not.toBe(1)
+    expect(out[i + 1]?.wordId).not.toBe(1)
+    expect(out.map((c) => c.meaningId)).toEqual([1, 2, 1, 3, 4])
+  })
+
+  it('appends at the end when the end is not next to the same word', () => {
+    const q = buildQueue([item(1, 1, 1, 'review', 'write'), item(2, 2, 2, 'review', 'write'), item(3, 3, 3, 'review', 'write')], five())
+    const out = requeueWrong(q, q[1])
+    expect(out.map((c) => c.meaningId)).toEqual([1, 2, 3, 2])
+    expect(out[3].practice).toBe(true)
+  })
+
+  it('goes at the end when nothing else is left', () => {
+    const q = buildQueue([item(1, 1, 1, 'intro', 'choose')], five())
+    const out = requeueWrong(q, q[1])
+    expect(out.map((c) => c.step)).toEqual(['flashcard', 'choose', 'choose'])
+    expect(out[2].practice).toBe(true)
+  })
+
   it('returns the queue unchanged for a practice card', () => {
     const q = buildQueue([item(1, 1, 1, 'review', 'write')], five())
     const out = requeueWrong(q, q[0])

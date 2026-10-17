@@ -39,7 +39,7 @@ export function applyAnswer(
   let transition: Transition = null
 
   const effective = a.result === 'correct' && !a.usedHint
-  const countable = effective && p.lastCountedDate !== today
+  const countable = effective && (p.lastCountedDate === null || today > p.lastCountedDate)
   const isWrong = a.result === 'wrong'
 
   if (effective) next.correctCount += 1

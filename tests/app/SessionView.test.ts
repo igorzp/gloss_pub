@@ -283,3 +283,61 @@ describe('SessionView fix round 1', () => {
     expect(startToday).not.toHaveBeenCalled()
   })
 })
+
+describe('SessionView final review', () => {
+  it('asks for the summary of the pinned session date', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct', { planComplete: true }))
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    await next(w)
+    expect(getSummary).toHaveBeenCalledWith('2026-10-17')
+  })
+
+  it('reloads the words when a plan item is missing from the store, then shows it', async () => {
+    const late = word(6, 'late', [meaning({ id: 60, wordId: 6, description: 'meaning of late', progress: learning })])
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [...words, late], settings: { dailyLearning: 5, queueSize: 3 } })
+    vi.mocked(getToday).mockResolvedValue(today([item(6)]))
+    const { w } = await mountView()
+    expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('card 1 of 1')
+    expect(w.text()).toContain('meaning of late')
+    expect(getSummary).not.toHaveBeenCalled()
+  })
+
+  it('does not reload the words when every plan item is in the store', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    await mountView()
+    expect(wordsApi.getBootstrap).not.toHaveBeenCalled()
+  })
+
+  it('shows that a correct answer with a hint was not counted', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct', { counted: false }))
+    const { w } = await mountView()
+    await button(w, 'Hint')!.trigger('click')
+    await write(w, 'reluctant')
+    expect(vi.mocked(postAnswer).mock.calls[0][0].usedHint).toBe(true)
+    expect(w.get('[data-testid="feedback"]').text()).toBe('✅ Correct (hint used — not counted)')
+  })
+
+  describe('stale session on return', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('goes back to Today when the device date is more than one day after the session date', async () => {
+      vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+      const { router } = await mountView()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 9, 18, 23, 0))
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/session')
+      vi.setSystemTime(new Date(2026, 9, 19, 0, 30))
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/')
+    })
+  })
+})

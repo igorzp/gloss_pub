@@ -108,6 +108,31 @@ describe('buildDailyPlan', () => {
     expect(plan.items).toHaveLength(10)
   })
 
+  it('intros: a Learn-next meaning gets a place when more are promoted than dailyLearning', () => {
+    const ms = [
+      learning(1, { enteredLearningDate: '2026-10-10', firstStudiedDate: null, lastAskedDate: null }),
+      meaning({ id: 6, createdAt: '2026-10-01T00:00:00Z' }),
+      meaning({ id: 9, createdAt: '2026-10-09T00:00:00Z', progress: { learnNextAt: '2026-10-16T00:00:00Z' } }),
+    ]
+    const plan = buildDailyPlan(ms, { dailyLearning: 2, queueSize: 10 }, today)
+    expect(plan.promote).toEqual([9, 6])
+    expect(plan.items.map((i) => i.meaningId)).toEqual([9, 1])
+    expect(plan.items.every((i) => i.kind === 'intro')).toBe(true)
+  })
+
+  it('intros: learnNextAt descending, then enteredLearningDate, then id', () => {
+    const ms = [
+      learning(1, { enteredLearningDate: '2026-10-10', firstStudiedDate: null, lastAskedDate: null }),
+      learning(2, { enteredLearningDate: '2026-10-05', firstStudiedDate: null, lastAskedDate: null }),
+      meaning({ id: 7, createdAt: '2026-10-01T00:00:00Z', progress: { learnNextAt: '2026-10-11T00:00:00Z' } }),
+      meaning({ id: 8, createdAt: '2026-10-01T00:00:00Z', progress: { learnNextAt: '2026-10-12T00:00:00Z' } }),
+      meaning({ id: 4, createdAt: '2026-10-01T00:00:00Z' }),
+      meaning({ id: 3, createdAt: '2026-10-02T00:00:00Z' }),
+    ]
+    const plan = buildDailyPlan(ms, { dailyLearning: 10, queueSize: 10 }, today)
+    expect(plan.items.map((i) => i.meaningId)).toEqual([8, 7, 2, 1, 3, 4])
+  })
+
   it('rotation', () => {
     const ms = Array.from({ length: 15 }, (_, i) =>
       learning(i + 1, { lastAskedDate: i < 10 ? '2026-10-16' : '2026-10-15' }),

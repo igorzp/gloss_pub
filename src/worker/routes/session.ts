@@ -18,7 +18,8 @@ export function sessionRoutes(now: () => string) {
   })
 
   app.get('/today/summary', async (c) => {
-    return c.json<SummaryResponse>(await servicesFor(c.env, now).session.summary(c.get('localDate')))
+    const r = await servicesFor(c.env, now).session.summary(c.get('localDate'), c.req.query('date'))
+    return r.ok ? c.json<SummaryResponse>(r.value) : errorResponse(c, r)
   })
 
   app.post('/answers', async (c) => {

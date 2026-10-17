@@ -1,5 +1,5 @@
 import type { MeaningInput } from '../../shared/api'
-import type { Meaning, Progress } from '../../shared/types'
+import type { LocalDate, Meaning, Progress } from '../../shared/types'
 import { progressToColumns, rowToMeaning, serializeAlsoAccept, serializeExamples, type MeaningRow } from './mappers'
 
 const INSERT_COLUMNS =
@@ -92,6 +92,20 @@ export class MeaningRepository {
         c.entered_learning_date, c.last_asked_date, c.first_studied_date, c.graduated_date,
         c.correct_count, c.wrong_count, id,
       )
+  }
+
+  /** New → Learning L1 entered `today`, out of Learn next (as promoteToLearning); a no-op unless the meaning is still new. */
+  promoteStmt(id: number, today: LocalDate): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `UPDATE meanings SET stage = 'learning', level = 1, level_correct = 0, entered_learning_date = ?,
+           learn_next_at = NULL WHERE id = ? AND stage = 'new'`,
+      )
+      .bind(today, id)
+  }
+
+  setLastAskedStmt(id: number, date: LocalDate): D1PreparedStatement {
+    return this.db.prepare('UPDATE meanings SET last_asked_date = ? WHERE id = ?').bind(date, id)
   }
 
   setLearnNextStmt(id: number, at: string): D1PreparedStatement {

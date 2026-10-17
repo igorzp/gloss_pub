@@ -46,6 +46,21 @@ describe('applyAnswer', () => {
     expect(transition).toBeNull()
   })
 
+  it('a correct answer for a date before lastCountedDate is not counted and never moves it back', () => {
+    const later = '2026-10-18'
+    const l = applyAnswer(l1({ levelCorrect: 1, lastCountedDate: later }), correct, today)
+    expect(l.counted).toBe(false)
+    expect(l.transition).toBeNull()
+    expect(l.progress.levelCorrect).toBe(1)
+    expect(l.progress.level).toBe(1)
+    expect(l.progress.lastCountedDate).toBe(later)
+    const r = applyAnswer(rev(1, { lastCountedDate: later }), correct, today)
+    expect(r.counted).toBe(false)
+    expect(r.progress.reviewStep).toBe(1)
+    expect(r.progress.dueDate).toBe(today)
+    expect(r.progress.lastCountedDate).toBe(later)
+  })
+
   it('L2 second correct graduates to review', () => {
     const { progress, counted, transition } = applyAnswer(l2({ levelCorrect: 1 }), correct, today)
     expect(progress.stage).toBe('review')

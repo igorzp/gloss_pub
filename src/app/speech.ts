@@ -29,7 +29,7 @@ export function speak(
     utterance.lang = 'en-US'
     const voice = pickVoice(synth, storage)
     if (voice) utterance.voice = voice
-    synth.cancel()
+    if (synth.speaking || synth.pending) synth.cancel()
     synth.speak(utterance)
     return true
   } catch {

@@ -43,6 +43,8 @@ function submit() {
         v-model="value"
         type="text"
         :readonly="locked"
+        maxlength="200"
+        autocomplete="off"
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"

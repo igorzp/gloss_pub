@@ -22,8 +22,9 @@ const counts = computed(() => {
 const state = computed<'start' | 'resume' | 'done' | null>(() => {
   const t = today.value
   if (!t) return null
-  if (t.completed) return 'done'
-  if (t.items === null) return 'start'
+  // Decide from the items first: a completed day can still have a plan to start or resume.
+  // With no plan and nothing to preview, an uncompleted day still offers Start: an empty Start records the completion.
+  if (t.items === null) return t.preview.reviews + t.preview.learning > 0 || !t.completed ? 'start' : 'done'
   return unanswered.value.length > 0 ? 'resume' : 'done'
 })
 

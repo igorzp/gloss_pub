@@ -311,6 +311,25 @@ describe('session api', () => {
     expect(yesterday.body.completed).toBe(true)
   })
 
+  it('summary pinned to the session date', async () => {
+    const { call, seed, headers } = await setup()
+    const [apple, table] = await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    await call('POST', '/api/answers', write(apple.meanings[0].id, 'apple'))
+    await call('POST', '/api/answers', write(table.meanings[0].id, 'nope'))
+    const tomorrow = { ...headers, 'X-Local-Date': '2026-10-18' }
+    const r = await call('GET', '/api/today/summary?date=2026-10-17', undefined, tomorrow)
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ date: '2026-10-17', counts: { correct: 1, wrong: 1, almost: 0 }, streak: 1 })
+    const dflt = await call('GET', '/api/today/summary', undefined, tomorrow)
+    expect(dflt.body).toMatchObject({ date: '2026-10-18', counts: { correct: 0, wrong: 0, almost: 0 } })
+    for (const bad of ['2026-10-16', '2026-10-19', 'nope']) {
+      const b = await call('GET', `/api/today/summary?date=${bad}`, undefined, tomorrow)
+      expect(b.status).toBe(400)
+      expect(b.body).toEqual({ error: 'validation', issues: ['date must be today or yesterday'] })
+    }
+  })
+
   it('summary', async () => {
     const { call, seed } = await setup()
     const [apple, table] = await seed('Apple', 'Table')

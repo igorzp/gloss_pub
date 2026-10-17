@@ -186,6 +186,8 @@ describe('WriteCard', () => {
     expect(input.attributes('autocorrect')).toBe('off')
     expect(input.attributes('spellcheck')).toBe('false')
     expect(input.attributes('enterkeyhint')).toBe('done')
+    expect(input.attributes('maxlength')).toBe('200')
+    expect(input.attributes('autocomplete')).toBe('off')
     await w.get('form').trigger('submit')
     await submit(w, '   ')
     expect(w.emitted('answer')).toBeUndefined()

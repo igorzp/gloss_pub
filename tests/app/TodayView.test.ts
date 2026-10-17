@@ -108,6 +108,30 @@ describe('TodayView', () => {
     expect(button(w, 'Start')).toBeUndefined()
   })
 
+  it('shows Start for a completed day with no plan yet and something to study', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ completed: true, items: null, preview: { reviews: 0, learning: 2 } }))
+    const { w } = await mountView()
+    expect(button(w, 'Start')).toBeDefined()
+    expect(w.text()).toContain('0 reviews · 2 learning')
+    expect(w.text()).not.toContain('Done for today')
+  })
+
+  it('shows Resume for a completed day that still has an unanswered item', async () => {
+    vi.mocked(getToday).mockResolvedValue(
+      today({ completed: true, items: [item(1, { answered: true }), item(2)] }),
+    )
+    const { w } = await mountView()
+    expect(button(w, 'Resume (1 left)')).toBeDefined()
+    expect(w.text()).not.toContain('Done for today')
+  })
+
+  it('shows Done for a completed day with no plan and nothing to study', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ completed: true, items: null }))
+    const { w } = await mountView()
+    expect(w.text()).toContain('Done for today 🎉')
+    expect(button(w, 'Start')).toBeUndefined()
+  })
+
   it('hides the version when health fails and refetches when visible again', async () => {
     vi.mocked(apiFetch).mockRejectedValue(new Error('down'))
     vi.mocked(getToday).mockResolvedValue(today())

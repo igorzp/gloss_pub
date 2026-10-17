@@ -22,9 +22,26 @@ export function buildQueue(items: TodayItem[], words: Word[]): SessionCard[] {
   return cards
 }
 
+/**
+ * Re-queues a wrong graded card once as practice: at the end, unless the end is right after a card of the
+ * same word; then the earliest position at least two after the card whose neighbours are other words;
+ * failing that, the end anyway.
+ */
 export function requeueWrong(queue: SessionCard[], card: SessionCard): SessionCard[] {
   if (!card.graded) return queue
-  return [...queue, { ...card, key: card.key + ':practice', graded: false, practice: true }]
+  const practice: SessionCard = { ...card, key: card.key + ':practice', graded: false, practice: true }
+  const from = queue.findIndex((c) => c.key === card.key) + 2
+  const fits = (i: number) => queue[i - 1]?.wordId !== card.wordId && queue[i]?.wordId !== card.wordId
+  let at = queue.length
+  if (!fits(at)) {
+    for (let i = from; i < queue.length; i++) {
+      if (fits(i)) {
+        at = i
+        break
+      }
+    }
+  }
+  return [...queue.slice(0, at), practice, ...queue.slice(at)]
 }
 
 export function meaningNote(word: Word, meaningId: number): string | null {

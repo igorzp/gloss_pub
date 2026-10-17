@@ -22,15 +22,20 @@ function cmpNullFirst(a: string | null, b: string | null): number {
   return cmpStr(a, b)
 }
 
+// descending, nulls last
+function cmpNullLastDesc(a: string | null, b: string | null): number {
+  if (a === b) return 0
+  if (a === null) return 1
+  if (b === null) return -1
+  return cmpStr(b, a)
+}
+
 function cmpNewOrder(a: Meaning, b: Meaning): number {
-  const an = a.progress.learnNextAt
-  const bn = b.progress.learnNextAt
-  if (an !== bn) {
-    if (an === null) return 1
-    if (bn === null) return -1
-    return cmpStr(bn, an) // descending
-  }
-  return cmpStr(a.createdAt, b.createdAt) || a.id - b.id
+  return (
+    cmpNullLastDesc(a.progress.learnNextAt, b.progress.learnNextAt) ||
+    cmpStr(a.createdAt, b.createdAt) ||
+    a.id - b.id
+  )
 }
 
 /**
@@ -99,11 +104,15 @@ export function buildDailyPlan(
     progress: promoteToLearning(m.progress, today),
   }))
   const pool = [...learningNow, ...promotedAsLearning]
+  // Promotion clears learnNextAt, so intros are ranked by the value before promotion.
+  const learnNextAt = new Map(meanings.map((m) => [m.id, m.progress.learnNextAt]))
   const intros = pool
     .filter((m) => m.progress.firstStudiedDate === null)
     .sort(
       (a, b) =>
-        cmpNullFirst(a.progress.enteredLearningDate, b.progress.enteredLearningDate) || a.id - b.id,
+        cmpNullLastDesc(learnNextAt.get(a.id) ?? null, learnNextAt.get(b.id) ?? null) ||
+        cmpNullFirst(a.progress.enteredLearningDate, b.progress.enteredLearningDate) ||
+        a.id - b.id,
     )
   const rest = pool
     .filter((m) => m.progress.firstStudiedDate !== null)

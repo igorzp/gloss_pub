@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError } from '../api'
+import { ApiError, localDate } from '../api'
 import { getSummary, getToday, postAnswer, startToday } from '../sessionApi'
 import { buildQueue, meaningNote, requeueWrong } from '../session/queue'
 import type { SessionCard } from '../session/queue'
@@ -12,6 +12,7 @@ import WriteCard from '../components/cards/WriteCard.vue'
 import SpeakButton from '../components/cards/SpeakButton.vue'
 import SessionSummary from '../components/SessionSummary.vue'
 import type { AnswerInput, SummaryResponse } from '../../shared/api'
+import { addDays } from '../../shared/rules/dates'
 import type { CheckResult } from '../../shared/rules/check'
 import type { AnswerResult, Meaning, Word } from '../../shared/types'
 
@@ -20,6 +21,7 @@ type WritePayload = { mode: 'write'; rawAnswer: string; usedHint: boolean; local
 
 interface Feedback {
   result: AnswerResult
+  usedHint: boolean
   /** The accepted form the local check found the answer one edit away from, if it said almost. */
   localAlmost: string | null
   status: 'pending' | 'acked' | 'error' | 'stale'
@@ -42,8 +44,16 @@ let pendingInput: AnswerInput | null = null
 let alive = true
 const ids = new Map<string, string>()
 
+/** Back on a session pinned to a date more than a day ago: the server would reject its answers. */
+function onVisibility() {
+  if (document.visibilityState !== 'visible' || !date) return
+  if (localDate() > addDays(date, 1)) void router.push('/')
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibility))
 onUnmounted(() => {
   alive = false
+  document.removeEventListener('visibilitychange', onVisibility)
 })
 
 function lookup(card: SessionCard): { word: Word; meaning: Meaning } | null {
@@ -60,7 +70,7 @@ const feedbackText = computed(() => {
   const f = feedback.value
   const c = current.value
   if (!f || !c) return ''
-  if (f.result === 'correct') return '✅ Correct'
+  if (f.result === 'correct') return f.usedHint ? '✅ Correct (hint used — not counted)' : '✅ Correct'
   if (f.result === 'almost') return `Almost — it's spelled "${f.localAlmost ?? c.word.text}"`
   return `The answer is "${c.word.text}"`
 })
@@ -78,8 +88,15 @@ async function load() {
     if (!alive) return
     if (t.items === null) t = await startToday()
     if (!alive) return
+    const items = t.items ?? []
+    const known = new Set(wordsState.words.flatMap((w) => w.meanings.map((m) => m.id)))
+    if (items.some((i) => !i.answered && !known.has(i.meaningId))) {
+      // A meaning added on another device: refresh the words; items still missing after that are skipped.
+      await loadWords()
+      if (!alive) return
+    }
     date = t.date
-    queue.value = buildQueue(t.items ?? [], wordsState.words)
+    queue.value = buildQueue(items, wordsState.words)
     index.value = 0
     phase.value = 'cards'
     await settle()
@@ -96,7 +113,7 @@ async function settle() {
   if (index.value < queue.value.length) return
   phase.value = 'loading'
   try {
-    const s = await getSummary()
+    const s = await getSummary(date)
     if (!alive) return
     summary.value = s
     phase.value = 'summary'
@@ -131,11 +148,11 @@ function onAnswer(payload: ChoosePayload | WritePayload) {
   const local: AnswerResult = payload.mode === 'choose' ? payload.local : (payload.local.kind as AnswerResult)
   const localAlmost = payload.mode === 'write' && payload.local.kind === 'almost' ? payload.local.expected : null
   if (!c.graded) {
-    feedback.value = { result: local, localAlmost, status: 'acked', error: '' }
+    feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'acked', error: '' }
     return
   }
   anotherWord.value = false
-  feedback.value = { result: local, localAlmost, status: 'pending', error: '' }
+  feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'pending', error: '' }
   const { local: _local, ...rest } = payload
   pendingInput = { id: idFor(c.key), date, meaningId: c.meaningId, ...rest }
   void send(c)

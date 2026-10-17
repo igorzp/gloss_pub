@@ -64,6 +64,52 @@ describe('MeaningRepository.updateProgressStmt', () => {
   })
 })
 
+describe('MeaningRepository targeted start writes', () => {
+  const p: Progress = {
+    stage: 'new',
+    level: null,
+    levelCorrect: 0,
+    reviewStep: null,
+    dueDate: null,
+    lastCountedDate: '2026-10-16',
+    learnNextAt: '2026-10-15T01:02:03.000Z',
+    enteredLearningDate: null,
+    lastAskedDate: '2026-10-14',
+    firstStudiedDate: '2026-10-09',
+    graduatedDate: null,
+    correctCount: 7,
+    wrongCount: 4,
+  }
+
+  it('promoteStmt sets only the promotion columns, and only for a new meaning', async () => {
+    const w = await addWord('Bank', 'bank', [mi('a')])
+    const id = w.meanings[0]!.id
+    await db.batch([meanings.updateProgressStmt(id, p)])
+    await db.batch([meanings.promoteStmt(id, date)])
+    expect((await meanings.findById(id))!.progress).toEqual({
+      ...p,
+      stage: 'learning',
+      level: 1,
+      levelCorrect: 0,
+      learnNextAt: null,
+      enteredLearningDate: date,
+    })
+    const review: Progress = { ...p, stage: 'review', reviewStep: 2, dueDate: '2026-11-01', learnNextAt: null }
+    await db.batch([meanings.updateProgressStmt(id, review)])
+    await db.batch([meanings.promoteStmt(id, date)])
+    expect((await meanings.findById(id))!.progress).toEqual(review)
+  })
+
+  it('setLastAskedStmt sets only last_asked_date', async () => {
+    const w = await addWord('Bank', 'bank', [mi('a')])
+    const id = w.meanings[0]!.id
+    const learning: Progress = { ...p, stage: 'learning', level: 2, levelCorrect: 1 }
+    await db.batch([meanings.updateProgressStmt(id, learning)])
+    await db.batch([meanings.setLastAskedStmt(id, date)])
+    expect((await meanings.findById(id))!.progress).toEqual({ ...learning, lastAskedDate: date })
+  })
+})
+
 describe('PlanRepository', () => {
   it('inserts items with positions 1..n and finds them by date', async () => {
     const w = await addWord('Bank', 'bank', [mi('a'), mi('b'), mi('c')])
