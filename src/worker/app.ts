@@ -3,6 +3,7 @@ import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose'
 import { BUILD_VERSION } from '../shared/version'
 import { verifyAccessJwt } from './access'
 import { isLocalDate } from '../shared/rules/dates'
+import type { LocalDate } from '../shared/types'
 import type { Env } from './env'
 import { bootstrapRoutes } from './routes/bootstrap'
 import { meaningRoutes } from './routes/meanings'
@@ -21,7 +22,7 @@ function getRemoteJwks(teamDomain: string): JWTVerifyGetKey {
 
 export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } = {}) {
   const now = opts.now ?? (() => new Date().toISOString())
-  const app = new Hono<{ Bindings: Env }>()
+  const app = new Hono<{ Bindings: Env; Variables: { localDate: LocalDate } }>()
 
   app.use('/api/*', async (c, next) => {
     const hostname = new URL(c.req.url).hostname
@@ -44,9 +45,23 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } =
   })
 
   app.use('/api/*', async (c, next) => {
+    const site = c.req.header('Sec-Fetch-Site')
+    if (site !== undefined && site !== 'same-origin' && site !== 'none') {
+      return c.json({ error: 'forbidden' }, 403)
+    }
+    const method = c.req.method
+    if ((method === 'POST' || method === 'PATCH') && c.req.raw.body !== null) {
+      const type = (c.req.header('Content-Type') ?? '').split(';')[0].trim().toLowerCase()
+      if (type !== 'application/json') return c.json({ error: 'unsupported_media_type' }, 415)
+    }
+    return next()
+  })
+
+  app.use('/api/*', async (c, next) => {
     if (c.req.path === '/api/health') return next()
     const date = c.req.header('X-Local-Date')
     if (!date || !isLocalDate(date)) return c.json({ error: 'bad_local_date' }, 400)
+    c.set('localDate', date)
     return next()
   })
 

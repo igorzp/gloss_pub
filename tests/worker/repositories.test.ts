@@ -95,6 +95,28 @@ describe('repositories', () => {
     expect((await words.findById(w.id))!.meanings.map((m) => m.position)).toEqual([1, 2])
   })
 
+  it('maps every progress column', async () => {
+    const w = await addWord('bank', 'bank', [m1])
+    const id = w.meanings[0]!.id
+    await db
+      .prepare(
+        `UPDATE meanings SET stage='learning', level=2, level_correct=3, review_step=4, due_date='2026-01-01',
+         last_counted_date='2026-01-02', learn_next_at='2026-01-03T00:00:00Z', entered_learning_date='2026-01-04',
+         last_asked_date='2026-01-05', first_studied_date='2026-01-06', graduated_date='2026-01-07',
+         correct_count=8, wrong_count=9 WHERE id=?`,
+      )
+      .bind(id)
+      .run()
+    const expected = {
+      stage: 'learning', level: 2, levelCorrect: 3, reviewStep: 4, dueDate: '2026-01-01',
+      lastCountedDate: '2026-01-02', learnNextAt: '2026-01-03T00:00:00Z', enteredLearningDate: '2026-01-04',
+      lastAskedDate: '2026-01-05', firstStudiedDate: '2026-01-06', graduatedDate: '2026-01-07',
+      correctCount: 8, wrongCount: 9,
+    }
+    expect((await meanings.findById(id))!.progress).toEqual(expected)
+    expect((await words.findById(w.id))!.meanings[0]!.progress).toEqual(expected)
+  })
+
   it('settings.get returns the seeded settings', async () => {
     expect(await new SettingsRepository(db).get()).toEqual({ dailyLearning: 10, queueSize: 15 })
   })

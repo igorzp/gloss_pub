@@ -4,7 +4,8 @@ import { useRoute } from 'vue-router'
 import MeaningSummary from '../components/MeaningSummary.vue'
 import { ApiError } from '../api'
 import { searchWords } from '../search'
-import { loadWords, removeWord, upsertWord, wordsState } from '../store/words'
+import { STALE_MESSAGE, isStaleError, loadWords, removeWord, upsertWord, wordsState } from '../store/words'
+import type { Word } from '../../shared/types'
 import { deleteMeaning, deleteWord, learnNext } from '../wordsApi'
 
 const route = useRoute()
@@ -30,7 +31,12 @@ async function run(action: () => Promise<void>) {
   try {
     await action()
   } catch (e) {
-    error.value = messageFor(e)
+    if (isStaleError(e)) {
+      error.value = STALE_MESSAGE
+      void loadWords().catch(() => {})
+    } else {
+      error.value = messageFor(e)
+    }
   }
 }
 
@@ -41,9 +47,13 @@ const onDeleteWord = (id: number, text: string) =>
     removeWord(r.deletedWordId)
   })
 
-const onDeleteMeaning = (id: number) =>
+const onDeleteMeaning = (w: Word, id: number) =>
   run(async () => {
-    if (!confirm('Delete this meaning and its history?')) return
+    const text =
+      w.meanings.length === 1
+        ? `This is the only meaning — delete "${w.text}" and all its history?`
+        : 'Delete this meaning and its history?'
+    if (!confirm(text)) return
     const r = await deleteMeaning(id)
     if (r.word) upsertWord(r.word)
     else if (r.deletedWordId !== null) removeWord(r.deletedWordId)
@@ -63,7 +73,15 @@ function retry() {
 <template>
   <main class="page">
     <div class="top">
-      <input v-model="query" type="search" placeholder="Search words" aria-label="Search words" />
+      <input
+        v-model="query"
+        type="search"
+        placeholder="Search words"
+        aria-label="Search words"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
       <RouterLink to="/words/new" class="btn">Add word</RouterLink>
     </div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -87,7 +105,7 @@ function retry() {
             v-for="m in w.meanings"
             :key="m.id"
             :meaning="m"
-            @delete="onDeleteMeaning(m.id)"
+            @delete="onDeleteMeaning(w, m.id)"
             @learn-next="onLearnNext(m.id)"
           />
           <div class="actions">

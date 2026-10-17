@@ -42,9 +42,21 @@ export function meaningInputFromForm(m: MeaningForm): MeaningInput {
 
 export function validateForm(f: WordForm): string[] {
   const issues: string[] = []
-  if (f.text.trim() === '') issues.push('Word is required')
+  const text = f.text.trim()
+  if (text === '') issues.push('Word is required')
+  else if (text.length > 100) issues.push('Word is too long (max 100)')
+  if (f.meanings.length > 20) issues.push('Too many meanings (max 20)')
   f.meanings.forEach((m, i) => {
-    if (m.description.trim() === '') issues.push(`Meaning ${i + 1}: description is required`)
+    const n = i + 1
+    const description = m.description.trim()
+    if (description === '') issues.push(`Meaning ${n}: description is required`)
+    else if (description.length > 2000) issues.push(`Meaning ${n}: description is too long (max 2000)`)
+    const examples = parseExamples(m.examplesText)
+    if (examples.some((e) => e.length > 500)) issues.push(`Meaning ${n}: example is too long (max 500)`)
+    if (examples.length > 20) issues.push(`Meaning ${n}: too many examples (max 20)`)
+    if (parseAlsoAccept(m.alsoAcceptText).length > 20) {
+      issues.push(`Meaning ${n}: too many also-accept forms (max 20)`)
+    }
   })
   return issues
 }

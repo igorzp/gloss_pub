@@ -32,7 +32,8 @@ const nextReview = computed(() =>
     </p>
     <p v-if="nextReview" class="meta">Next review: {{ nextReview }}</p>
     <div class="actions">
-      <button v-if="p.stage === 'new'" type="button" @click="$emit('learn-next')">Learn next</button>
+      <span v-if="p.stage === 'new' && p.learnNextAt" class="tag">Next up</span>
+      <button v-else-if="p.stage === 'new'" type="button" @click="$emit('learn-next')">Learn next</button>
       <button type="button" data-scope="meaning" class="danger" @click="$emit('delete')">Delete</button>
     </div>
   </div>
@@ -51,13 +52,18 @@ p {
   margin-right: 6px;
 }
 .hint {
-  color: #8e8e93;
+  color: #6e6e73;
 }
 .meta {
   display: flex;
   gap: 12px;
   color: #3c3c43;
   font-size: 15px;
+}
+.tag {
+  align-self: center;
+  font-weight: 600;
+  color: #3c3c43;
 }
 .badge {
   font-weight: 600;

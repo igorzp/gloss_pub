@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MeaningFields from '../components/MeaningFields.vue'
 import { ApiError } from '../api'
-import { removeWord, upsertWord, wordsState } from '../store/words'
+import { STALE_MESSAGE, isStaleError, loadWords, removeWord, upsertWord, wordsState } from '../store/words'
 import { emptyMeaningForm, formFromWord, meaningInputFromForm, validateForm } from '../wordForm'
 import type { WordForm } from '../wordForm'
 import { addMeanings, createWord, deleteMeaning, renameWord, updateMeaning } from '../wordsApi'
@@ -49,6 +49,26 @@ function messageFor(e: unknown): string {
   return `Server error (${e.status})`
 }
 
+// Shows an API failure inline; `base` overrides the generic message.
+function report(e: unknown, base?: string, progressed = false) {
+  const body = e instanceof ApiError ? (e.body as { error?: string; issues?: string[] } | undefined) : undefined
+  let text: string | null
+  if (isStaleError(e)) {
+    text = STALE_MESSAGE
+    void loadWords().catch(() => {})
+  } else if (e instanceof ApiError && e.status === 400 && body?.error === 'validation' && Array.isArray(body.issues)) {
+    errors.value = body.issues
+    text = null
+  } else {
+    text = base ?? messageFor(e)
+  }
+  if (progressed) {
+    const tail = 'Some changes were saved; tap Save to retry the rest.'
+    text = text === null ? tail : `${text}${text.endsWith('.') ? '' : '.'} ${tail}`
+  }
+  message.value = text
+}
+
 function isConflict(e: unknown): boolean {
   return e instanceof ApiError && e.kind === 'http' && e.status === 409
 }
@@ -79,7 +99,7 @@ async function saveNew() {
   } catch (e) {
     const body = e instanceof ApiError ? (e.body as { error?: string; word?: Word } | undefined) : undefined
     if (isConflict(e) && body?.error === 'duplicate_word' && body.word) duplicate.value = body.word
-    else message.value = messageFor(e)
+    else report(e)
   }
 }
 
@@ -92,7 +112,7 @@ async function addToExisting() {
     const r = await addMeanings(dup.id, form.meanings.map(meaningInputFromForm))
     await finish(r.word)
   } catch (e) {
-    message.value = messageFor(e)
+    report(e)
   } finally {
     saving.value = false
   }
@@ -124,12 +144,8 @@ async function saveEdit() {
     if (fresh.length > 0) accept((await addMeanings(id, fresh.map(meaningInputFromForm))).word)
     await router.push(`/words?open=${id}`)
   } catch (e) {
-    if (isConflict(e) && e instanceof ApiError && (e.body as { error?: string } | undefined)?.error === 'duplicate_word') {
-      message.value = `"${text}" already exists.`
-    } else {
-      message.value = messageFor(e)
-    }
-    if (progressed) message.value += '. Some changes were saved; tap Save to retry the rest.'
+    const dup = isConflict(e) && ((e as ApiError).body as { error?: string } | undefined)?.error === 'duplicate_word'
+    report(e, dup ? `"${text}" already exists.` : undefined, progressed)
   }
 }
 
@@ -138,8 +154,16 @@ function discardBlock(i: number) {
 }
 
 async function onDeleteMeaning(id: number) {
-  if (!confirm('Delete this meaning and its history?')) return
   message.value = null
+  const saved = form.meanings.filter((m) => m.id !== null)
+  if (saved.length === 1) {
+    if (form.meanings.length > 1) {
+      message.value = 'Save the new meaning first, then delete this one.'
+      return
+    }
+    const name = original.value?.text ?? form.text
+    if (!confirm(`This is the only meaning — delete "${name}" and all its history?`)) return
+  } else if (!confirm('Delete this meaning and its history?')) return
   try {
     const r = await deleteMeaning(id)
     if (r.word) {
@@ -150,14 +174,22 @@ async function onDeleteMeaning(id: number) {
       await router.push('/words')
     }
   } catch (e) {
-    message.value = messageFor(e)
+    report(e)
   }
+}
+
+function retryLoad() {
+  void loadWords().catch(() => {})
 }
 </script>
 
 <template>
   <main class="page">
-    <p v-if="isEdit && wordsState.status !== 'ready'">Loading…</p>
+    <div v-if="isEdit && wordsState.status === 'error' && !original">
+      <p class="errors">Could not load words.</p>
+      <button type="button" @click="retryLoad">Retry</button>
+    </div>
+    <p v-else-if="isEdit && wordsState.status !== 'ready'">Loading…</p>
     <p v-else-if="isEdit && !original && !existing">Word not found</p>
     <form v-else novalidate @submit.prevent="save">
       <h1>{{ isEdit ? 'Edit word' : 'New word' }}</h1>

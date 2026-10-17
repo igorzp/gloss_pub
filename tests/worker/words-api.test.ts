@@ -17,7 +17,7 @@ async function setup() {
       `${URL_}${path}`,
       {
         method,
-        headers: body === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
+        headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       },
       testEnv,
@@ -79,6 +79,19 @@ describe('words api', () => {
     expect(r.body.error).toBe('duplicate_word')
   })
 
+  it('rename to an existing word via whitespace and NFC', async () => {
+    const { call } = await setup()
+    await call('POST', '/api/words', { text: 'café', meanings: [m('x')] })
+    const other = await call('POST', '/api/words', { text: 'Run', meanings: [m('move fast')] })
+    const a = await call('PATCH', `/api/words/${other.body.word.id}`, { text: '  café  ' })
+    expect(a.status).toBe(409)
+    expect(a.body.error).toBe('duplicate_word')
+    const b = await call('PATCH', `/api/words/${other.body.word.id}`, { text: 'caf\u00e9' })
+    expect(b.status).toBe(409)
+    const c = await call('PATCH', `/api/words/${other.body.word.id}`, { text: 'cafe\u0301' })
+    expect(c.status).toBe(409)
+  })
+
   it('rename to the same norm with different case', async () => {
     const { call } = await setup()
     const w = await call('POST', '/api/words', bank)
@@ -138,6 +151,25 @@ describe('words api', () => {
     expect(r.body).toEqual({ deletedWordId: w.body.word.id })
     const row = await testEnv.DB.prepare('SELECT COUNT(*) AS n FROM meanings').first<{ n: number }>()
     expect(row!.n).toBe(0)
+  })
+
+  it('delete word cascades to answers and daily_plans', async () => {
+    const { call } = await setup()
+    const w = await call('POST', '/api/words', bank)
+    const mid = w.body.word.meanings[0].id
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO answers (id, meaning_id, local_date, mode, raw_answer, result, used_hint, counted, created_at) VALUES ('a1', ?, '2026-10-17', 'write', 'x', 'correct', 0, 1, ?)",
+      ).bind(mid, NOW),
+      testEnv.DB.prepare(
+        "INSERT INTO daily_plans (local_date, position, meaning_id, kind, mode) VALUES ('2026-10-17', 1, ?, 'review', 'choose')",
+      ).bind(mid),
+    ])
+    await call('DELETE', `/api/words/${w.body.word.id}`)
+    for (const t of ['answers', 'daily_plans', 'meanings']) {
+      const row = await testEnv.DB.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first<{ n: number }>()
+      expect(row!.n, t).toBe(0)
+    }
   })
 
   it('learn next on a new meaning', async () => {
@@ -204,6 +236,34 @@ describe('words api', () => {
     const b = await call('POST', '/api/words', { text: 'A', meanings: [m('x', { alsoAccept: ['a, b'] })] })
     expect(b.status).toBe(400)
     expect(b.body.issues.join(' ')).toMatch(/comma/)
+  })
+
+  describe('csrf hardening', () => {
+    it('rejects cross-site requests with 403', async () => {
+      const { call, base } = await setup()
+      const r = await call('POST', '/api/words', bank, { ...base, 'Sec-Fetch-Site': 'cross-site' })
+      expect(r.status).toBe(403)
+      expect(r.body).toEqual({ error: 'forbidden' })
+      const g = await call('GET', '/api/bootstrap', undefined, { ...base, 'Sec-Fetch-Site': 'same-site' })
+      expect(g.status).toBe(403)
+    })
+
+    it('rejects non-JSON POST/PATCH bodies with 415', async () => {
+      const { call, base } = await setup()
+      const r = await call('POST', '/api/words', 'x', { ...base, 'Content-Type': 'text/plain' })
+      expect(r.status).toBe(415)
+      expect(r.body).toEqual({ error: 'unsupported_media_type' })
+    })
+
+    it('accepts same-origin JSON and header-less requests', async () => {
+      const { call, base } = await setup()
+      const a = await call('POST', '/api/words', bank, { ...base, 'Sec-Fetch-Site': 'same-origin' })
+      expect(a.status).toBe(201)
+      const b = await call('GET', '/api/bootstrap', undefined, { ...base, 'Sec-Fetch-Site': 'none' })
+      expect(b.status).toBe(200)
+      const c = await call('POST', `/api/meanings/${a.body.word.meanings[0].id}/learn-next`)
+      expect(c.status).toBe(200)
+    })
   })
 
   it('returns JSON 500 internal when something throws', async () => {

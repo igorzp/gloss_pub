@@ -62,3 +62,12 @@ export function startVisibilityRefresh(doc: Document = document, load: () => Pro
   doc.addEventListener('visibilitychange', onChange)
   return () => doc.removeEventListener('visibilitychange', onChange)
 }
+
+export const STALE_MESSAGE = 'This word changed on another device — refreshed.'
+
+/** 404/409 (other than a duplicate word) mean our copy of the word list is stale. */
+export function isStaleError(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.kind !== 'http') return false
+  if (e.status === 404) return true
+  return e.status === 409 && (e.body as { error?: string } | undefined)?.error !== 'duplicate_word'
+}

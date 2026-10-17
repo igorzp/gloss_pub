@@ -24,7 +24,14 @@ const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
     </label>
     <label>
       Examples
-      <textarea v-model="meaning.examplesText" rows="3" data-testid="examples" />
+      <textarea
+        v-model="meaning.examplesText"
+        rows="3"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        data-testid="examples"
+      />
       <small>One example per line</small>
     </label>
     <label>

@@ -34,4 +34,32 @@ describe('wordForm', () => {
     ])
     expect(validateForm({ text: 'a', meanings: [{ ...emptyMeaningForm(), description: 'x' }] })).toEqual([])
   })
+
+  it('validateForm mirrors the server limits', () => {
+    const ok = { ...emptyMeaningForm(), description: 'x' }
+    expect(validateForm({ text: 'a'.repeat(101), meanings: [ok] })).toEqual(['Word is too long (max 100)'])
+    expect(validateForm({ text: 'a', meanings: Array.from({ length: 21 }, () => ok) })).toEqual([
+      'Too many meanings (max 20)',
+    ])
+    expect(
+      validateForm({
+        text: 'a',
+        meanings: [
+          ok,
+          {
+            ...ok,
+            description: 'd'.repeat(2001),
+            examplesText: 'e'.repeat(501),
+            alsoAcceptText: Array.from({ length: 21 }, (_, i) => `f${i}`).join(', '),
+          },
+          { ...ok, examplesText: Array.from({ length: 21 }, (_, i) => `e${i}`).join('\n') },
+        ],
+      }),
+    ).toEqual([
+      'Meaning 2: description is too long (max 2000)',
+      'Meaning 2: example is too long (max 500)',
+      'Meaning 2: too many also-accept forms (max 20)',
+      'Meaning 3: too many examples (max 20)',
+    ])
+  })
 })

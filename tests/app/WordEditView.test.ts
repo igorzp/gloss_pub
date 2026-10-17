@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import WordEditView from '../../src/app/views/WordEditView.vue'
 import { wordsState } from '../../src/app/store/words'
 import { ApiError } from '../../src/app/api'
-import { addMeanings, createWord, deleteMeaning, renameWord, updateMeaning } from '../../src/app/wordsApi'
+import { addMeanings, createWord, deleteMeaning, renameWord, updateMeaning, wordsApi } from '../../src/app/wordsApi'
 import { meaning, word } from './fixtures'
 
 vi.mock('../../src/app/wordsApi')
@@ -35,10 +35,12 @@ function button(w: ReturnType<typeof mount>, label: string) {
 
 beforeEach(() => {
   for (const f of [createWord, renameWord, addMeanings, updateMeaning, deleteMeaning]) vi.mocked(f).mockReset()
+  vi.mocked(wordsApi.getBootstrap).mockReset()
   wordsState.words = [bank]
   wordsState.status = 'ready'
   wordsState.error = null
 })
+afterEach(() => vi.unstubAllGlobals())
 
 describe('WordEditView', () => {
   it('creates a new word and navigates to the list', async () => {
@@ -180,6 +182,10 @@ describe('WordEditView', () => {
       expect(el.attributes('autocorrect')).toBe('off')
       expect(el.attributes('spellcheck')).toBe('false')
     }
+    const ex = w.find('[data-testid="examples"]')
+    expect(ex.attributes('autocapitalize')).toBe('off')
+    expect(ex.attributes('autocorrect')).toBe('off')
+    expect(ex.attributes('spellcheck')).toBe('false')
   })
 
   it('retries only the remaining calls after a partial failure (addMeanings failed)', async () => {
@@ -250,5 +256,77 @@ describe('WordEditView', () => {
     for (const b of button(w, 'Delete this meaning')) expect(b.attributes('disabled')).toBeDefined()
     release()
     await flushPromises()
+  })
+
+  it('uses the only-meaning confirm text when deleting the last meaning', async () => {
+    const confirmFn = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirmFn)
+    wordsState.words = [word(2, 'apple', [meaning({ id: 20, wordId: 2 })])]
+    const { w } = await mountView('/words/2/edit')
+    await button(w, 'Delete this meaning')[0].trigger('click')
+    expect(confirmFn).toHaveBeenCalledWith('This is the only meaning — delete "apple" and all its history?')
+    expect(deleteMeaning).not.toHaveBeenCalled()
+  })
+
+  it('blocks deleting the only saved meaning while unsaved blocks exist', async () => {
+    const confirmFn = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirmFn)
+    wordsState.words = [word(2, 'apple', [meaning({ id: 20, wordId: 2 })])]
+    const { w } = await mountView('/words/2/edit?add=1')
+    await button(w, 'Delete this meaning')[0].trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Save the new meaning first, then delete this one.')
+    expect(confirmFn).not.toHaveBeenCalled()
+    expect(deleteMeaning).not.toHaveBeenCalled()
+  })
+
+  it('does not double the period in the partial-save message', async () => {
+    vi.mocked(renameWord).mockResolvedValue({ word: word(1, 'x', bank.meanings) })
+    vi.mocked(updateMeaning).mockRejectedValue(new ApiError('http', 409, { error: 'duplicate_word', word: bank }))
+    const { w } = await mountView('/words/1/edit')
+    await w.find('[data-testid="word-input"]').setValue('x')
+    await w.findAll('[data-testid="description"]')[0].setValue('edited')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('"x" already exists. Some changes were saved; tap Save to retry the rest.')
+    expect(w.text()).not.toContain('..')
+  })
+
+  it('shows an error with Retry when the first load failed', async () => {
+    wordsState.status = 'error'
+    wordsState.error = new ApiError('network')
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15 } })
+    const { w } = await mountView('/words/1/edit')
+    expect(w.text()).not.toContain('Loading…')
+    expect(w.text()).toContain('Could not load words.')
+    await button(w, 'Retry')[0].trigger('click')
+    await flushPromises()
+    expect(wordsApi.getBootstrap).toHaveBeenCalled()
+    expect(w.findAll('[data-testid="description"]')).toHaveLength(2)
+  })
+
+  it('shows server validation issues inline', async () => {
+    vi.mocked(createWord).mockRejectedValue(
+      new ApiError('http', 400, { error: 'validation', issues: ['text: Too big', 'meanings.0.examples: nope'] }),
+    )
+    const { w } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('x')
+    await w.find('[data-testid="description"]').setValue('y')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('text: Too big')
+    expect(w.text()).toContain('meanings.0.examples: nope')
+    expect(w.text()).not.toContain('Server error (400)')
+  })
+
+  it('refreshes on a stale 404 or non-duplicate 409', async () => {
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15 } })
+    vi.mocked(updateMeaning).mockRejectedValue(new ApiError('http', 404, { error: 'not_found' }))
+    const { w } = await mountView('/words/1/edit')
+    await w.findAll('[data-testid="description"]')[0].setValue('edited')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('This word changed on another device — refreshed.')
+    expect(wordsApi.getBootstrap).toHaveBeenCalled()
   })
 })

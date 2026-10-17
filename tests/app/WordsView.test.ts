@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import WordsView from '../../src/app/views/WordsView.vue'
 import { wordsState } from '../../src/app/store/words'
 import { ApiError } from '../../src/app/api'
-import { deleteMeaning, deleteWord, learnNext } from '../../src/app/wordsApi'
+import { deleteMeaning, deleteWord, learnNext, wordsApi } from '../../src/app/wordsApi'
 import { meaning, progress, word } from './fixtures'
 
 vi.mock('../../src/app/wordsApi')
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.mocked(deleteWord).mockReset()
   vi.mocked(deleteMeaning).mockReset()
   vi.mocked(learnNext).mockReset()
+  vi.mocked(wordsApi.getBootstrap).mockReset()
   wordsState.words = [apple, bank]
   wordsState.status = 'ready'
   wordsState.error = null
@@ -115,9 +116,46 @@ describe('WordsView', () => {
     const w = await mountView('/words?open=2')
     await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'meaning')!.trigger('click')
     await flushPromises()
-    expect(confirm).toHaveBeenCalledWith('Delete this meaning and its history?')
+    expect(confirm).toHaveBeenCalledWith('This is the only meaning — delete "apple" and all its history?')
     expect(deleteMeaning).toHaveBeenCalledWith(20)
     expect(wordsState.words.map((x) => x.id)).toEqual([1])
+  })
+
+  it('uses the plain confirm text when the word has several meanings', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'meaning')!.trigger('click')
+    expect(confirm).toHaveBeenCalledWith('Delete this meaning and its history?')
+  })
+
+  it('refreshes the store and says so on a stale 404', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.mocked(deleteWord).mockRejectedValue(new ApiError('http', 404, { error: 'not_found' }))
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [apple], settings: { dailyLearning: 10, queueSize: 15 } })
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'word')!.trigger('click')
+    await flushPromises()
+    expect(w.find('[role="alert"]').text()).toBe('This word changed on another device — refreshed.')
+    expect(wordsApi.getBootstrap).toHaveBeenCalled()
+    expect(wordsState.words.map((x) => x.id)).toEqual([2])
+  })
+
+  it('shows a Next up tag instead of Learn next once queued', async () => {
+    wordsState.words = [
+      word(3, 'cat', [meaning({ id: 30, wordId: 3, progress: progress({ learnNextAt: '2026-10-17T10:00:00Z' }) })]),
+    ]
+    const w = await mountView('/words?open=3')
+    expect(button(w, 'Learn next')).toHaveLength(0)
+    expect(w.text()).toContain('Next up')
+  })
+
+  it('sets autocorrect-off attributes on the search input', async () => {
+    const w = await mountView()
+    const el = w.find('input[type="search"]')
+    expect(el.attributes('autocapitalize')).toBe('off')
+    expect(el.attributes('autocorrect')).toBe('off')
+    expect(el.attributes('spellcheck')).toBe('false')
   })
 
   it('upserts the word when deleting one of several meanings', async () => {
