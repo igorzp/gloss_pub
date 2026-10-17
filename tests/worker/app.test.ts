@@ -1,0 +1,53 @@
+import { env } from 'cloudflare:workers'
+import { createApp } from '../../src/worker/app'
+import type { Env } from '../../src/worker/env'
+import { makeKeys, sign } from './helpers'
+
+const URL_ = 'https://gloss.example.workers.dev'
+const testEnv = env as unknown as Env
+
+async function setup() {
+  const { privateKey, jwks } = await makeKeys()
+  const token = await sign(privateKey)
+  return { app: createApp({ jwks }), headers: { 'Cf-Access-Jwt-Assertion': token } }
+}
+
+describe('api app', () => {
+  it('rejects /api/health without a token', async () => {
+    const { app } = await setup()
+    const res = await app.request(`${URL_}/api/health`, {}, testEnv)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthorized' })
+  })
+
+  it('serves /api/health with a valid token', async () => {
+    const { app, headers } = await setup()
+    const res = await app.request(`${URL_}/api/health`, { headers }, testEnv)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ok: boolean; version: unknown }
+    expect(body.ok).toBe(true)
+    expect(typeof body.version).toBe('string')
+  })
+
+  it('returns JSON 404 for unknown api routes', async () => {
+    const { app, headers } = await setup()
+    const res = await app.request(`${URL_}/api/nope`, { headers }, testEnv)
+    expect(res.status).toBe(404)
+    expect(res.headers.get('content-type')).toContain('application/json')
+    expect(await res.json()).toEqual({ error: 'not_found' })
+  })
+
+  it('skips the guard on localhost when DEV_SKIP_ACCESS is set', async () => {
+    const { app } = await setup()
+    const e = { ...testEnv, DEV_SKIP_ACCESS: 'true' }
+    const res = await app.request('http://localhost/api/health', {}, e)
+    expect(res.status).toBe(200)
+  })
+
+  it('ignores DEV_SKIP_ACCESS on non-local hosts', async () => {
+    const { app } = await setup()
+    const e = { ...testEnv, DEV_SKIP_ACCESS: 'true' }
+    const res = await app.request(`${URL_}/api/health`, {}, e)
+    expect(res.status).toBe(401)
+  })
+})

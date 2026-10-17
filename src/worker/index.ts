@@ -1,5 +1,3 @@
-export default {
-  async fetch(): Promise<Response> {
-    return Response.json({ error: 'not_found' }, { status: 404 })
-  },
-} satisfies ExportedHandler
+import { createApp } from './app'
+
+export default { fetch: createApp().fetch }
