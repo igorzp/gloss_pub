@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
-import { cloudflareTest } from '@cloudflare/vitest-pool-workers'
+import { cloudflareTest } from '@cloudflare/vitest-plugin'
 
 const define = {
   __BUILD_VERSION__: JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA ?? 'dev'),
@@ -25,8 +25,6 @@ export default defineConfig({
           cloudflareTest({
             wrangler: { configPath: './wrangler.jsonc' },
             miniflare: {
-              // wrangler.jsonc's date can be newer than the bundled workerd supports
-              compatibilityDate: '2026-08-22',
               bindings: {
                 ACCESS_TEAM_DOMAIN: 'test.cloudflareaccess.com',
                 ACCESS_AUD: 'test-aud',

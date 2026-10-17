@@ -8,6 +8,7 @@ export async function verifyAccessJwt(
     await jwtVerify(token, opts.jwks, {
       issuer: `https://${opts.teamDomain}`,
       audience: opts.audience,
+      requiredClaims: ['exp'],
     })
     return true
   } catch {

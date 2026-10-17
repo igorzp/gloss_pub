@@ -20,7 +20,10 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
 
   app.use('/api/*', async (c, next) => {
     const hostname = new URL(c.req.url).hostname
-    if (c.env.DEV_SKIP_ACCESS === 'true' && hostname === 'localhost') {
+    if (
+      c.env.DEV_SKIP_ACCESS === 'true' &&
+      (hostname === 'localhost' || hostname === '127.0.0.1')
+    ) {
       return next()
     }
     const token = c.req.header('Cf-Access-Jwt-Assertion')

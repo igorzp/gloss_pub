@@ -44,6 +44,13 @@ describe('api app', () => {
     expect(res.status).toBe(200)
   })
 
+  it('skips the guard on 127.0.0.1 when DEV_SKIP_ACCESS is set', async () => {
+    const { app } = await setup()
+    const e = { ...testEnv, DEV_SKIP_ACCESS: 'true' }
+    const res = await app.request('http://127.0.0.1/api/health', {}, e)
+    expect(res.status).toBe(200)
+  })
+
   it('ignores DEV_SKIP_ACCESS on non-local hosts', async () => {
     const { app } = await setup()
     const e = { ...testEnv, DEV_SKIP_ACCESS: 'true' }
