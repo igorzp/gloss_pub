@@ -376,3 +376,18 @@ export function meaningNote(word: Word, meaningId: number): string | null
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run typecheck && npm run build`. Expected: PASS. Then, in `npm run dev`: add 5 words, Start, and play through the session with a mix of answers, including one wrong. Check the summary, and check that `GET /api/today` reports `completed: true`.
 - [ ] **Step 5: Commit** `git add -A && git commit -m "feat(app): today screen and daily session flow"`
+
+---
+
+## Notes carried into M4 (from the M3 final review)
+
+- **Card feedback.** Before building free practice, pull the feedback, 🔊 and meaning-note rendering out of SessionView into a `CardFeedback` component.
+- **Settings validation.** Settings must reject `queue_size` or `daily_learning` below 1. Otherwise an empty plan auto-completes the day and inflates the streak.
+- **What counts as "correct".** Pick one definition for statistics. The session summary counts a hinted correct answer as correct, but `meanings.correct_count` counts only correct answers without a hint.
+- **Stale badges.** A bootstrap still in flight can overwrite `upsertMeaning` progress, because it doesn't bump `mutationSeq`. Today that's cosmetic. It will show up on M4 practice and stats badges.
+- **Voice picker.** It should listen for `voiceschanged`, since iOS fills `getVoices()` lazily. Never call `speak` after an `await`.
+- **Known minors still open:**
+  - When the end of the queue isn't usable, practice placement picks the earliest valid slot, so a practice card can come back after a single card. The latest valid slot would be closer to "at the end".
+  - The screen goes blank if the current word is deleted mid-card.
+  - A meaning deleted between the read and the batch in `start` or `answer` causes a 500. Retrying recovers.
+  - No test covers the concurrent-Start race.
