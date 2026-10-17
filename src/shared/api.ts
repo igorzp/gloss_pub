@@ -13,4 +13,4 @@ export interface DeleteWordResponse { deletedWordId: number }
 export interface DeleteMeaningResponse { word: Word | null; deletedWordId: number | null }
 export type ApiErrorBody =
   | { error: 'validation'; issues: string[] } | { error: 'bad_local_date' } | { error: 'not_found' }
-  | { error: 'duplicate_word'; word: Word } | { error: 'not_new' } | { error: 'unauthorized' }
+  | { error: 'duplicate_word'; word: Word } | { error: 'not_new' } | { error: 'unauthorized' } | { error: 'internal' }

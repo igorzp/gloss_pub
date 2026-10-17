@@ -66,6 +66,11 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } =
   app.route('/api', wordRoutes(now))
   app.route('/api', meaningRoutes(now))
 
+  app.onError((err, c) => {
+    console.error(err)
+    return c.json({ error: 'internal' }, 500)
+  })
+
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 
   return app

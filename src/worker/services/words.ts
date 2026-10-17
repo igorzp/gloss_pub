@@ -45,8 +45,7 @@ export class WordService {
       if (dup) return dup
       throw e
     }
-    const word = await this.words.findByNorm(norm)
-    return ok(word!)
+    return this.found(await this.words.findByNorm(norm))
   }
 
   async rename(id: number, text: string): Promise<Result<Word>> {
@@ -61,34 +60,34 @@ export class WordService {
       if (dup) return dup
       throw e
     }
-    return ok((await this.words.findById(id))!)
+    return this.found(await this.words.findById(id))
   }
 
   async addMeanings(wordId: number, inputs: MeaningInput[]): Promise<Result<Word>> {
     if (!(await this.words.findById(wordId))) return notFound
     const at = this.now()
     await this.db.batch(inputs.map((m) => this.meanings.insertForWordIdStmt(wordId, m, at)))
-    return ok((await this.words.findById(wordId))!)
+    return this.found(await this.words.findById(wordId))
   }
 
   async updateMeaning(id: number, input: MeaningInput): Promise<Result<Word>> {
     const meaning = await this.meanings.findById(id)
     if (!meaning) return notFound
     await this.db.batch([this.meanings.updateTextStmt(id, input)])
-    return ok((await this.words.findById(meaning.wordId))!)
+    return this.found(await this.words.findById(meaning.wordId))
   }
 
   async deleteMeaning(id: number): Promise<Result<DeleteMeaningResponse>> {
     const meaning = await this.meanings.findById(id)
     if (!meaning) return notFound
-    const word = await this.words.findById(meaning.wordId)
-    if (!word) return notFound
-    if (word.meanings.length <= 1) {
-      await this.db.batch([this.words.deleteStmt(word.id)])
-      return ok({ word: null, deletedWordId: word.id })
-    }
-    await this.db.batch([this.meanings.deleteStmt(id), this.meanings.renumberStmt(word.id)])
-    return ok({ word: (await this.words.findById(word.id))!, deletedWordId: null })
+    const wordId = meaning.wordId
+    await this.db.batch([
+      this.meanings.deleteStmt(id),
+      this.words.deleteIfEmptyStmt(wordId),
+      this.meanings.renumberStmt(wordId),
+    ])
+    const word = await this.words.findById(wordId)
+    return ok(word ? { word, deletedWordId: null } : { word: null, deletedWordId: wordId })
   }
 
   async deleteWord(id: number): Promise<Result<DeleteWordResponse>> {
@@ -102,7 +101,11 @@ export class WordService {
     if (!meaning) return notFound
     if (meaning.progress.stage !== 'new') return { ok: false, error: 'not_new' }
     await this.db.batch([this.meanings.setLearnNextStmt(meaningId, this.now())])
-    return ok((await this.words.findById(meaning.wordId))!)
+    return this.found(await this.words.findById(meaning.wordId))
+  }
+
+  private found(word: Word | null): Result<Word> {
+    return word ? ok(word) : notFound
   }
 
   /** A unique-constraint race on text_norm surfaces as a D1 error; map it to duplicate_word. */

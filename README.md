@@ -13,6 +13,8 @@ npx wrangler d1 migrations apply gloss-prod --local
 npm run dev
 ```
 
+After changing `database_id` in `wrangler.jsonc`, re-run `npx wrangler d1 migrations apply gloss-prod --local`: the local database is keyed by that id.
+
 `npm run dev` prints the local URL. `DEV_SKIP_ACCESS` only works on `localhost` / `127.0.0.1`; opening the dev server from the phone over the LAN gives 401 by design.
 
 Other commands:

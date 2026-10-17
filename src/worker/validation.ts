@@ -6,8 +6,8 @@ const str = (max: number) => z.string().trim().min(1).max(max)
 export const meaningInputSchema = z.object({
   partOfSpeech: z.enum(['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']).nullable(),
   description: str(2000),
-  examples: z.array(str(500)).max(20),
-  alsoAccept: z.array(str(100)).max(20),
+  examples: z.array(str(500).refine((v) => !/[\r\n]/.test(v), 'must not contain a newline')).max(20),
+  alsoAccept: z.array(str(100).refine((v) => !v.includes(','), 'must not contain a comma')).max(20),
 })
 
 export const wordInputSchema = z.object({

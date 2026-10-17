@@ -118,6 +118,7 @@ describe('words api', () => {
     const r = await call('DELETE', `/api/meanings/${w.body.word.meanings[1].id}`)
     expect(r.status).toBe(200)
     expect(r.body.word.meanings.map((x: any) => x.position)).toEqual([1, 2])
+    expect(r.body.word.meanings.map((x: any) => x.description)).toEqual(['a', 'c'])
     expect(r.body.deletedWordId).toBeNull()
   })
 
@@ -193,5 +194,42 @@ describe('words api', () => {
     expect(b.status).toBe(400)
     const c = await call('GET', '/api/health', undefined, noDate)
     expect(c.status).toBe(200)
+  })
+
+  it('rejects newline in examples and comma in alsoAccept', async () => {
+    const { call } = await setup()
+    const a = await call('POST', '/api/words', { text: 'A', meanings: [m('x', { examples: ['one\ntwo'] })] })
+    expect(a.status).toBe(400)
+    expect(a.body.issues.join(' ')).toMatch(/newline/)
+    const b = await call('POST', '/api/words', { text: 'A', meanings: [m('x', { alsoAccept: ['a, b'] })] })
+    expect(b.status).toBe(400)
+    expect(b.body.issues.join(' ')).toMatch(/comma/)
+  })
+
+  it('returns JSON 500 internal when something throws', async () => {
+    const { privateKey, jwks } = await makeKeys()
+    const app = createApp({ jwks, now: () => NOW })
+    const broken = {
+      ...testEnv,
+      DB: {
+        prepare() {
+          throw new Error('boom')
+        },
+        batch() {
+          throw new Error('boom')
+        },
+      },
+    }
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await app.request(
+      `${URL_}/api/bootstrap`,
+      { headers: { 'Cf-Access-Jwt-Assertion': await sign(privateKey), 'X-Local-Date': '2026-10-17' } },
+      broken,
+    )
+    expect(res.status).toBe(500)
+    expect(res.headers.get('content-type')).toContain('application/json')
+    expect(await res.json()).toEqual({ error: 'internal' })
+    expect(err).toHaveBeenCalled()
+    err.mockRestore()
   })
 })

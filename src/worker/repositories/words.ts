@@ -40,6 +40,13 @@ export class WordRepository {
     return this.db.prepare('DELETE FROM words WHERE id = ?').bind(id)
   }
 
+  /** Deletes the word only if it has no meanings left; decided inside the batch. */
+  deleteIfEmptyStmt(id: number): D1PreparedStatement {
+    return this.db
+      .prepare('DELETE FROM words WHERE id = ? AND NOT EXISTS (SELECT 1 FROM meanings WHERE word_id = ?)')
+      .bind(id, id)
+  }
+
   private async findOne(sql: string, param: number | string): Promise<Word | null> {
     const row = await this.db.prepare(sql).bind(param).first<WordRow>()
     if (!row) return null
