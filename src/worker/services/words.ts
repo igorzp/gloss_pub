@@ -1,0 +1,114 @@
+import type { DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
+import { normalizeAnswer } from '../../shared/rules/normalize'
+import type { Word } from '../../shared/types'
+import type { MeaningRepository } from '../repositories/meanings'
+import type { WordRepository } from '../repositories/words'
+
+export type ServiceError =
+  | { error: 'not_found' }
+  | { error: 'not_new' }
+  | { error: 'duplicate_word'; word: Word }
+export type Result<T> = { ok: true; value: T } | ({ ok: false } & ServiceError)
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+const notFound = { ok: false, error: 'not_found' } as const
+
+export class WordService {
+  private readonly db: D1Database
+  private readonly words: WordRepository
+  private readonly meanings: MeaningRepository
+  private readonly now: () => string
+
+  constructor(deps: { db: D1Database; words: WordRepository; meanings: MeaningRepository; now: () => string }) {
+    this.db = deps.db
+    this.words = deps.words
+    this.meanings = deps.meanings
+    this.now = deps.now
+  }
+
+  list(): Promise<Word[]> {
+    return this.words.listAll()
+  }
+
+  async create(input: WordInput): Promise<Result<Word>> {
+    const norm = normalizeAnswer(input.text)
+    const existing = await this.words.findByNorm(norm)
+    if (existing) return { ok: false, error: 'duplicate_word', word: existing }
+    const at = this.now()
+    try {
+      await this.db.batch([
+        this.words.insertStmt(input.text, norm, at),
+        ...input.meanings.map((m) => this.meanings.insertForWordNormStmt(norm, m, at)),
+      ])
+    } catch (e) {
+      const dup = await this.duplicateAfterConflict(e, norm)
+      if (dup) return dup
+      throw e
+    }
+    const word = await this.words.findByNorm(norm)
+    return ok(word!)
+  }
+
+  async rename(id: number, text: string): Promise<Result<Word>> {
+    if (!(await this.words.findById(id))) return notFound
+    const norm = normalizeAnswer(text)
+    const other = await this.words.findByNorm(norm)
+    if (other && other.id !== id) return { ok: false, error: 'duplicate_word', word: other }
+    try {
+      await this.db.batch([this.words.updateTextStmt(id, text, norm)])
+    } catch (e) {
+      const dup = await this.duplicateAfterConflict(e, norm)
+      if (dup) return dup
+      throw e
+    }
+    return ok((await this.words.findById(id))!)
+  }
+
+  async addMeanings(wordId: number, inputs: MeaningInput[]): Promise<Result<Word>> {
+    if (!(await this.words.findById(wordId))) return notFound
+    const at = this.now()
+    await this.db.batch(inputs.map((m) => this.meanings.insertForWordIdStmt(wordId, m, at)))
+    return ok((await this.words.findById(wordId))!)
+  }
+
+  async updateMeaning(id: number, input: MeaningInput): Promise<Result<Word>> {
+    const meaning = await this.meanings.findById(id)
+    if (!meaning) return notFound
+    await this.db.batch([this.meanings.updateTextStmt(id, input)])
+    return ok((await this.words.findById(meaning.wordId))!)
+  }
+
+  async deleteMeaning(id: number): Promise<Result<DeleteMeaningResponse>> {
+    const meaning = await this.meanings.findById(id)
+    if (!meaning) return notFound
+    const word = await this.words.findById(meaning.wordId)
+    if (!word) return notFound
+    if (word.meanings.length <= 1) {
+      await this.db.batch([this.words.deleteStmt(word.id)])
+      return ok({ word: null, deletedWordId: word.id })
+    }
+    await this.db.batch([this.meanings.deleteStmt(id), this.meanings.renumberStmt(word.id)])
+    return ok({ word: (await this.words.findById(word.id))!, deletedWordId: null })
+  }
+
+  async deleteWord(id: number): Promise<Result<DeleteWordResponse>> {
+    if (!(await this.words.findById(id))) return notFound
+    await this.db.batch([this.words.deleteStmt(id)])
+    return ok({ deletedWordId: id })
+  }
+
+  async learnNext(meaningId: number): Promise<Result<Word>> {
+    const meaning = await this.meanings.findById(meaningId)
+    if (!meaning) return notFound
+    if (meaning.progress.stage !== 'new') return { ok: false, error: 'not_new' }
+    await this.db.batch([this.meanings.setLearnNextStmt(meaningId, this.now())])
+    return ok((await this.words.findById(meaning.wordId))!)
+  }
+
+  /** A unique-constraint race on text_norm surfaces as a D1 error; map it to duplicate_word. */
+  private async duplicateAfterConflict(e: unknown, norm: string): Promise<Result<never> | null> {
+    if (!/UNIQUE/i.test(String(e instanceof Error ? `${e.message} ${e.cause ?? ''}` : e))) return null
+    const word = await this.words.findByNorm(norm)
+    return word ? { ok: false, error: 'duplicate_word', word } : null
+  }
+}

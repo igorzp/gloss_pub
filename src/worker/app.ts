@@ -2,7 +2,11 @@ import { Hono } from 'hono'
 import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose'
 import { BUILD_VERSION } from '../shared/version'
 import { verifyAccessJwt } from './access'
+import { isLocalDate } from '../shared/rules/dates'
 import type { Env } from './env'
+import { bootstrapRoutes } from './routes/bootstrap'
+import { meaningRoutes } from './routes/meanings'
+import { wordRoutes } from './routes/words'
 
 const remoteJwks = new Map<string, JWTVerifyGetKey>()
 
@@ -15,7 +19,8 @@ function getRemoteJwks(teamDomain: string): JWTVerifyGetKey {
   return jwks
 }
 
-export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
+export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } = {}) {
+  const now = opts.now ?? (() => new Date().toISOString())
   const app = new Hono<{ Bindings: Env }>()
 
   app.use('/api/*', async (c, next) => {
@@ -38,6 +43,13 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
     return next()
   })
 
+  app.use('/api/*', async (c, next) => {
+    if (c.req.path === '/api/health') return next()
+    const date = c.req.header('X-Local-Date')
+    if (!date || !isLocalDate(date)) return c.json({ error: 'bad_local_date' }, 400)
+    return next()
+  })
+
   app.get('/api/health', async (c) => {
     const row = await c.env.DB.prepare(
       'SELECT daily_learning, queue_size FROM settings WHERE id = 1',
@@ -49,6 +61,10 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey } = {}) {
       db: { dailyLearning: row.daily_learning, queueSize: row.queue_size },
     })
   })
+
+  app.route('/api', bootstrapRoutes(now))
+  app.route('/api', wordRoutes(now))
+  app.route('/api', meaningRoutes(now))
 
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 

@@ -40,7 +40,7 @@ describe('api app', () => {
 
   it('returns JSON 404 for unknown api routes', async () => {
     const { app, headers } = await setup()
-    const res = await app.request(`${URL_}/api/nope`, { headers }, testEnv)
+    const res = await app.request(`${URL_}/api/nope`, { headers: { ...headers, 'X-Local-Date': '2026-10-17' } }, testEnv)
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type')).toContain('application/json')
     expect(await res.json()).toEqual({ error: 'not_found' })
