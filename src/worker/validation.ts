@@ -1,5 +1,7 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
+import type { AnswerInput } from '../shared/api'
+import { isLocalDate } from '../shared/rules/dates'
 
 const str = (max: number) => z.string().trim().min(1).max(max)
 
@@ -20,6 +22,18 @@ export const renameSchema = z.object({ text: str(100) })
 export const addMeaningsSchema = z.object({
   meanings: z.array(meaningInputSchema).min(1).max(20),
 })
+
+const answerBase = {
+  id: z.uuid(),
+  date: z.string().refine(isLocalDate, 'must be a YYYY-MM-DD date'),
+  meaningId: z.number().int().positive(),
+  usedHint: z.boolean(),
+}
+
+export const answerInputSchema: z.ZodType<AnswerInput> = z.discriminatedUnion('mode', [
+  z.object({ ...answerBase, mode: z.literal('write'), rawAnswer: z.string().max(200) }),
+  z.object({ ...answerBase, mode: z.literal('choose'), chosenWordId: z.number().int().positive() }),
+])
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; issues: string[] }
 

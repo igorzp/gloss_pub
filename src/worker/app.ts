@@ -7,6 +7,7 @@ import type { LocalDate } from '../shared/types'
 import type { Env } from './env'
 import { bootstrapRoutes } from './routes/bootstrap'
 import { meaningRoutes } from './routes/meanings'
+import { sessionRoutes } from './routes/session'
 import { wordRoutes } from './routes/words'
 
 const remoteJwks = new Map<string, JWTVerifyGetKey>()
@@ -80,6 +81,7 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } =
   app.route('/api', bootstrapRoutes(now))
   app.route('/api', wordRoutes(now))
   app.route('/api', meaningRoutes(now))
+  app.route('/api', sessionRoutes(now))
 
   app.onError((err, c) => {
     console.error(err)

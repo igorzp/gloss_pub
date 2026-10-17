@@ -1,0 +1,178 @@
+import type { AnswerInput, AnswerResponse, SummaryResponse, TodayResponse } from '../../shared/api'
+import { checkChoice, checkWritten, toAnswerResult } from '../../shared/rules/check'
+import { addDays } from '../../shared/rules/dates'
+import { buildDailyPlan } from '../../shared/rules/plan'
+import { applyAnswer, promoteToLearning } from '../../shared/rules/progression'
+import { computeStreak } from '../../shared/rules/streak'
+import type { AnswerResult, LocalDate, Meaning, Progress } from '../../shared/types'
+import type { AnswerRepository, StoredAnswer } from '../repositories/answers'
+import type { MeaningRepository } from '../repositories/meanings'
+import type { PlanRepository } from '../repositories/plans'
+import type { SettingsRepository } from '../repositories/settings'
+import type { WordRepository } from '../repositories/words'
+import type { Result } from './words'
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+
+export class SessionService {
+  private readonly db: D1Database
+  private readonly words: WordRepository
+  private readonly meanings: MeaningRepository
+  private readonly plans: PlanRepository
+  private readonly answers: AnswerRepository
+  private readonly settings: SettingsRepository
+  private readonly now: () => string
+
+  constructor(deps: {
+    db: D1Database
+    words: WordRepository
+    meanings: MeaningRepository
+    plans: PlanRepository
+    answers: AnswerRepository
+    settings: SettingsRepository
+    now: () => string
+  }) {
+    this.db = deps.db
+    this.words = deps.words
+    this.meanings = deps.meanings
+    this.plans = deps.plans
+    this.answers = deps.answers
+    this.settings = deps.settings
+    this.now = deps.now
+  }
+
+  /** Read-only: the stored plan (or null), a dry-run preview of Start, the streak and completion. */
+  async today(date: LocalDate): Promise<TodayResponse> {
+    const [words, settings, items, dates] = await Promise.all([
+      this.words.listAll(),
+      this.settings.get(),
+      this.plans.findByDate(date),
+      this.plans.completionDates(),
+    ])
+    const preview = buildDailyPlan(
+      words.flatMap((w) => w.meanings),
+      settings,
+      date,
+    ).items
+    const reviews = preview.filter((it) => it.kind === 'review').length
+    return {
+      date,
+      items,
+      preview: { reviews, learning: preview.length - reviews },
+      streak: computeStreak(dates, date),
+      completed: dates.includes(date),
+    }
+  }
+
+  /** Builds and stores today's plan unless one exists (ARCH §6). An empty plan stores nothing and completes the day. */
+  async start(date: LocalDate): Promise<TodayResponse> {
+    if (await this.plans.findByDate(date)) return this.today(date)
+    const [words, settings] = await Promise.all([this.words.listAll(), this.settings.get()])
+    const all = words.flatMap((w) => w.meanings)
+    const plan = buildDailyPlan(all, settings, date)
+
+    if (plan.items.length === 0) {
+      await this.db.batch([this.plans.completeStmt(date, this.now())])
+      return this.today(date)
+    }
+
+    const byId = new Map(all.map((m) => [m.id, m]))
+    const updates = new Map<number, Progress>()
+    for (const id of plan.promote) updates.set(id, promoteToLearning(byId.get(id)!.progress, date))
+    for (const it of plan.items) {
+      if (it.kind === 'review') continue
+      const p = updates.get(it.meaningId) ?? byId.get(it.meaningId)!.progress
+      updates.set(it.meaningId, { ...p, lastAskedDate: date })
+    }
+
+    try {
+      await this.db.batch([
+        ...[...updates].map(([id, p]) => this.meanings.updateProgressStmt(id, p)),
+        ...this.plans.insertItemStmts(date, plan.items),
+      ])
+    } catch (e) {
+      // A concurrent Start stored the plan first (primary-key conflict); the batch rolled back.
+      if (await this.plans.findByDate(date)) return this.today(date)
+      throw e
+    }
+    return this.today(date)
+  }
+
+  async answer(localDate: LocalDate, input: AnswerInput): Promise<Result<AnswerResponse>> {
+    if (input.date !== localDate && input.date !== addDays(localDate, -1)) return { ok: false, error: 'bad_date' }
+
+    const stored = await this.answers.findById(input.id)
+    if (stored) return this.replay(stored, input.date)
+
+    const meaning = await this.meanings.findById(input.meaningId)
+    if (!meaning) return { ok: false, error: 'not_found' }
+
+    const item = await this.plans.findItem(input.date, input.meaningId)
+    if (!item) return { ok: false, error: 'not_in_plan' }
+    if (item.answered) return { ok: false, error: 'already_answered' }
+    if (item.mode === 'write' && input.mode !== 'write') return { ok: false, error: 'bad_mode' }
+
+    const words = await this.words.listAll()
+    let result: AnswerResult
+    let rawAnswer: string
+    if (input.mode === 'write') {
+      rawAnswer = input.rawAnswer ?? ''
+      const check = checkWritten(rawAnswer, meaning, words)
+      if (check.kind === 'another-word') return { ok: false, error: 'another_word', wordId: check.wordId }
+      result = toAnswerResult(check)!
+    } else {
+      const chosen = input.chosenWordId ?? 0
+      result = checkChoice(chosen, meaning)
+      rawAnswer = words.find((w) => w.id === chosen)?.text ?? ''
+    }
+
+    const applied = applyAnswer(meaning.progress, { result, usedHint: input.usedHint }, input.date)
+    const at = this.now()
+    try {
+      await this.db.batch([
+        this.answers.insertStmt({
+          id: input.id,
+          meaningId: input.meaningId,
+          localDate: input.date,
+          mode: input.mode,
+          rawAnswer,
+          result,
+          usedHint: input.usedHint,
+          counted: applied.counted,
+          transition: applied.transition,
+          createdAt: at,
+        }),
+        this.meanings.updateProgressStmt(input.meaningId, applied.progress),
+        this.plans.markAnsweredStmt(input.date, input.meaningId, at),
+        this.plans.completeIfDoneStmt(input.date, at),
+      ])
+    } catch (e) {
+      // The same answer id raced in from a retry; the batch rolled back, so replay the stored one.
+      const raced = await this.answers.findById(input.id)
+      if (raced) return this.replay(raced, input.date)
+      throw e
+    }
+
+    const [after, planComplete] = await Promise.all([
+      this.meanings.findById(input.meaningId),
+      this.plans.isCompleted(input.date),
+    ])
+    if (!after) return { ok: false, error: 'not_found' }
+    return ok({ result, counted: applied.counted, transition: applied.transition, meaning: after, planComplete })
+  }
+
+  async summary(date: LocalDate): Promise<SummaryResponse> {
+    const [s, dates] = await Promise.all([this.answers.summaryForDate(date), this.plans.completionDates()])
+    return { date, ...s, streak: computeStreak(dates, date) }
+  }
+
+  /** The stored outcome of an already-recorded answer, with the current meaning; writes nothing. */
+  private async replay(stored: StoredAnswer, date: LocalDate): Promise<Result<AnswerResponse>> {
+    const [meaning, planComplete]: [Meaning | null, boolean] = await Promise.all([
+      this.meanings.findById(stored.meaningId),
+      this.plans.isCompleted(date),
+    ])
+    if (!meaning) return { ok: false, error: 'not_found' }
+    return ok({ result: stored.result, counted: stored.counted, transition: stored.transition, meaning, planComplete })
+  }
+}

@@ -1,13 +1,19 @@
 import type { DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
 import { normalizeAnswer } from '../../shared/rules/normalize'
-import type { Word } from '../../shared/types'
+import type { LocalDate, Word } from '../../shared/types'
 import type { MeaningRepository } from '../repositories/meanings'
+import type { PlanRepository } from '../repositories/plans'
 import type { WordRepository } from '../repositories/words'
 
 export type ServiceError =
   | { error: 'not_found' }
   | { error: 'not_new' }
   | { error: 'duplicate_word'; word: Word }
+  | { error: 'not_in_plan' }
+  | { error: 'already_answered' }
+  | { error: 'another_word'; wordId: number }
+  | { error: 'bad_date' }
+  | { error: 'bad_mode' }
 export type Result<T> = { ok: true; value: T } | ({ ok: false } & ServiceError)
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
@@ -17,12 +23,20 @@ export class WordService {
   private readonly db: D1Database
   private readonly words: WordRepository
   private readonly meanings: MeaningRepository
+  private readonly plans: PlanRepository
   private readonly now: () => string
 
-  constructor(deps: { db: D1Database; words: WordRepository; meanings: MeaningRepository; now: () => string }) {
+  constructor(deps: {
+    db: D1Database
+    words: WordRepository
+    meanings: MeaningRepository
+    plans: PlanRepository
+    now: () => string
+  }) {
     this.db = deps.db
     this.words = deps.words
     this.meanings = deps.meanings
+    this.plans = deps.plans
     this.now = deps.now
   }
 
@@ -77,7 +91,8 @@ export class WordService {
     return this.found(await this.words.findById(meaning.wordId))
   }
 
-  async deleteMeaning(id: number): Promise<Result<DeleteMeaningResponse>> {
+  /** Deleting the last unanswered item of `localDate`'s plan completes that day. */
+  async deleteMeaning(id: number, localDate: LocalDate): Promise<Result<DeleteMeaningResponse>> {
     const meaning = await this.meanings.findById(id)
     if (!meaning) return notFound
     const wordId = meaning.wordId
@@ -85,14 +100,15 @@ export class WordService {
       this.meanings.deleteStmt(id),
       this.words.deleteIfEmptyStmt(wordId),
       this.meanings.renumberStmt(wordId),
+      this.plans.completeIfDoneStmt(localDate, this.now()),
     ])
     const word = await this.words.findById(wordId)
     return ok(word ? { word, deletedWordId: null } : { word: null, deletedWordId: wordId })
   }
 
-  async deleteWord(id: number): Promise<Result<DeleteWordResponse>> {
+  async deleteWord(id: number, localDate: LocalDate): Promise<Result<DeleteWordResponse>> {
     if (!(await this.words.findById(id))) return notFound
-    await this.db.batch([this.words.deleteStmt(id)])
+    await this.db.batch([this.words.deleteStmt(id), this.plans.completeIfDoneStmt(localDate, this.now())])
     return ok({ deletedWordId: id })
   }
 
