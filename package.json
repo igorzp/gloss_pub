@@ -1,24 +1,13 @@
 {
   "name": "gloss",
-  "version": "1.0.0",
-  "directories": {
-    "doc": "docs"
-  },
+  "version": "0.0.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "typecheck": "vue-tsc -b",
     "test": "vitest run"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/igorzp/gloss.git"
-  },
   "type": "module",
-  "bugs": {
-    "url": "https://github.com/igorzp/gloss/issues"
-  },
-  "homepage": "https://github.com/igorzp/gloss#readme",
   "dependencies": {
     "hono": "^4.13.13",
     "jose": "^6.2.12",
@@ -38,5 +27,8 @@
     "vue-tsc": "^3.3.13",
     "wrangler": "^4.151.1"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
 }

@@ -13,6 +13,8 @@ npx wrangler d1 migrations apply gloss-prod --local
 npm run dev
 ```
 
+`npm run dev` prints the local URL. `DEV_SKIP_ACCESS` only works on `localhost` / `127.0.0.1`; opening the dev server from the phone over the LAN gives 401 by design.
+
 Other commands:
 
 ```sh
@@ -28,22 +30,18 @@ npm run build && npx vite preview
 
 ## First-time Cloudflare setup
 
-Do these once, in order. Everything happens in your Cloudflare account.
+Do these once, in this order (the first deploy needs the real D1 id; Access on workers.dev needs the Worker to exist; the AUD only exists after Access is set up).
 
-1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. Note the `database_id`.
+1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. Put the `database_id` in `wrangler.jsonc` and commit.
 2. `npx wrangler d1 migrations apply gloss-prod --remote`. Expected: `0001_init.sql` applied.
 3. Push the repo to GitHub and connect it in Workers & Pages via Workers Builds, for production branch `main` only, with **non-production branch builds disabled**.
-   - Build command: `npm ci && npm test && npm run typecheck`
-   - Deploy command: `npx wrangler d1 migrations apply gloss-prod --remote && npm run build && npx wrangler deploy`
-4. Zero Trust: create the organisation on the Free plan, and note the team domain. Add **One-time PIN** as a login method.
-5. Worker `gloss` → Settings → Domains & Routes → workers.dev → enable Cloudflare Access. In the created Access application: policy **Allow**, include **Emails** = your address, session duration **1 month**. Copy the **AUD tag**.
-6. Zero Trust → Settings → Authentication → global session timeout **1 month**.
-
-Then put these values in `wrangler.jsonc` (none are secrets):
-
-- `database_id` in the D1 binding: the id from step 1.
-- `vars.ACCESS_TEAM_DOMAIN`: `<team>.cloudflareaccess.com`, with no `https://`.
-- `vars.ACCESS_AUD`: the AUD tag from step 5.
+   - Build command: `npm ci && npm test && npm run typecheck && npm run build`
+   - Deploy command: `npx wrangler d1 migrations apply gloss-prod --remote && npx wrangler deploy`
+   - The first deploy succeeds. The page loads, but the API answers 401 ("Not authorized") until the Access values are set. In this window workers.dev is publicly reachable, but only the app shell is exposed; the API stays 401.
+4. Zero Trust: create the organisation on the Free plan, and add **One-time PIN** as a login method. Then Worker `gloss` → Settings → Domains & Routes → workers.dev → enable Cloudflare Access. In the created Access application: policy **Allow**, include **Emails** = your address, session duration **1 month**. Copy the **AUD tag** and note the team domain. Finally, Zero Trust → Settings → Authentication → global session timeout **1 month**.
+5. Put these values in `wrangler.jsonc` (none are secrets), commit and push:
+   - `vars.ACCESS_TEAM_DOMAIN`: `<team>.cloudflareaccess.com`, with no `https://`.
+   - `vars.ACCESS_AUD`: the AUD tag from step 4.
 
 ## Deploying
 

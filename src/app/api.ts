@@ -20,12 +20,44 @@ export interface ApiDeps {
   fetch?: typeof fetch
   reload?: () => void
   today?: () => string
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  now?: () => number
+}
+
+const RELOAD_KEY = 'gloss:lastReload'
+const RELOAD_MIN_INTERVAL_MS = 30_000
+// Fallback when sessionStorage is unavailable: at most one reload per page load.
+let reloadedThisPage = false
+
+function defaultStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  return sessionStorage
+}
+
+// Reloads (to hit the Access login) unless one happened within the last 30 s.
+// Returns true when a reload was triggered.
+function guardedReload(reload: () => void, storage: ApiDeps['storage'], now: number): boolean {
+  try {
+    const s = storage ?? defaultStorage()
+    const last = Number(s.getItem(RELOAD_KEY))
+    if (Number.isFinite(last) && last > 0 && now - last < RELOAD_MIN_INTERVAL_MS) return false
+    s.setItem(RELOAD_KEY, String(now))
+  } catch {
+    if (reloadedThisPage) return false
+    reloadedThisPage = true
+  }
+  reload()
+  return true
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDeps = {}): Promise<T> {
   const doFetch = deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
   const reload = deps.reload ?? (() => location.reload())
   const today = deps.today ?? localDate
+  const now = deps.now ?? Date.now
+  const redirected = (): never => {
+    guardedReload(reload, deps.storage, now())
+    throw new ApiError('unauthorized')
+  }
 
   const headers = new Headers(init?.headers)
   headers.set('X-Local-Date', today())
@@ -38,11 +70,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDep
     throw e
   }
 
-  if (res.type === 'opaqueredirect') {
-    reload()
-    throw new ApiError('unauthorized')
-  }
+  if (res.type === 'opaqueredirect') return redirected()
   if (res.status === 401) throw new ApiError('unauthorized')
   if (!res.ok) throw new ApiError('http', res.status)
-  return (await res.json()) as T
+  // A 2xx that is not JSON is an Access login page, not our API.
+  if (!(res.headers.get('content-type') ?? '').includes('json')) return redirected()
+  try {
+    return (await res.json()) as T
+  } catch {
+    return redirected()
+  }
 }

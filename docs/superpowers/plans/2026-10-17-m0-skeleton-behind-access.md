@@ -261,18 +261,19 @@ The owner does everything in Cloudflare. The agent only writes the README and pu
 - Modify: `wrangler.jsonc` (`database_id`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`)
 - Create: `README.md` (local dev, local preview, the owner checklist below, and restore: `npx wrangler d1 time-travel restore gloss-prod --timestamp=<ISO>`)
 
-**Owner checklist** (also copied into the README):
-1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. Note the `database_id`.
+**Owner checklist** (also copied into the README; the order matters: the first deploy needs the real D1 id, Access on workers.dev needs the Worker to exist, and the AUD only exists after Access is set up):
+1. `npx wrangler login`, then `npx wrangler d1 create gloss-prod`. Put the `database_id` in `wrangler.jsonc` and commit.
 2. `npx wrangler d1 migrations apply gloss-prod --remote`. Expected: `0001_init.sql` applied.
 3. Push the repo to GitHub and connect it in Workers & Pages via Workers Builds, for production branch `main` only, with **non-production branch builds disabled**.
-   - Build command: `npm ci && npm test && npm run typecheck`
-   - Deploy command: `npx wrangler d1 migrations apply gloss-prod --remote && npm run build && npx wrangler deploy`
-4. Zero Trust: create the organisation on the Free plan, and note the team domain. Add **One-time PIN** as a login method.
-5. Worker `gloss` → Settings → Domains & Routes → workers.dev → enable Cloudflare Access. In the created Access application: policy **Allow**, include **Emails** = the owner's address, session duration **1 month**. Copy the **AUD tag**.
-6. Zero Trust → Settings → Authentication → global session timeout **1 month**.
+   - Build command: `npm ci && npm test && npm run typecheck && npm run build`
+   - Deploy command: `npx wrangler d1 migrations apply gloss-prod --remote && npx wrangler deploy`
+   - The first deploy succeeds. The page loads, but the API answers 401 ("Not authorized") until the Access values are set. In this window workers.dev is publicly reachable, but only the app shell is exposed; the API stays 401.
+4. Zero Trust: create the organisation on the Free plan, with **One-time PIN**. Enable Access on the `gloss` Worker's workers.dev (Settings → Domains & Routes). Policy **Allow**, **Emails** = the owner's address, session duration **1 month**. Set the global session timeout to **1 month** (Settings → Authentication). Copy the **AUD tag** and note the team domain.
+5. Put `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`, no `https://`) and `ACCESS_AUD` into `wrangler.jsonc` vars, commit, push.
 
 - [ ] **Step 1: Write `README.md`** with the sections listed above.
-- [ ] **Step 2: Wait for the owner's values**, then set them in `wrangler.jsonc` (these aren't secrets).
+- [ ] **Step 2: Wait for the owner's `database_id`** (checklist step 1), then set it in `wrangler.jsonc` (not a secret).
+- [ ] **Step 2b: Wait for the owner's Access values** (checklist step 4: team domain and AUD), then set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`.
 - [ ] **Step 3: Verify locally**: `npm test && npm run typecheck && npm run build`. Expected: PASS.
 - [ ] **Step 4: Commit** `git add wrangler.jsonc README.md && git commit -m "chore: production Cloudflare config and README"`. The owner pushes to `main`.
 - [ ] **Step 5: Owner verifies the deployment**
