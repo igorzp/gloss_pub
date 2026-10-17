@@ -85,6 +85,14 @@ describe('PlanRepository', () => {
     expect(await plans.findItem(date, 99999)).toBeNull()
   })
 
+  it('markAnsweredStmt leaves an answered row unchanged', async () => {
+    const w = await addWord('Bank', 'bank', [mi('a')])
+    const a = w.meanings[0]!.id
+    await db.batch([...plans.insertItemStmts(date, items([a])), plans.markAnsweredStmt(date, a, t)])
+    await db.batch([plans.markAnsweredStmt(date, a, '2026-10-17T11:00:00.000Z')])
+    expect((await plans.findItem(date, a))!.answeredAt).toBe(t)
+  })
+
   it('completes only when every row is answered', async () => {
     const w = await addWord('Bank', 'bank', [mi('a'), mi('b'), mi('c')])
     const ids = w.meanings.map((m) => m.id) as [number, number, number]
@@ -146,6 +154,16 @@ describe('AnswerRepository', () => {
     const s = await answers.summaryForDate(date)
     expect(s.counts).toEqual({ correct: 2, wrong: 1, almost: 1 })
     expect(s.transitions).toEqual([{ meaningId: a, wordText: 'Bank', transition: 'graduated' }])
+  })
+
+  it('rejects a second answer for the same (local_date, meaning_id)', async () => {
+    const w = await addWord('Bank', 'bank', [mi('a')])
+    const meaningId = w.meanings[0]!.id
+    await db.batch([answers.insertStmt({ ...base, id: 'a1', meaningId, result: 'correct', transition: null })])
+    await expect(
+      db.batch([answers.insertStmt({ ...base, id: 'a2', meaningId, result: 'wrong', transition: null })]),
+    ).rejects.toThrow(/UNIQUE/i)
+    await db.batch([answers.insertStmt({ ...base, id: 'a3', localDate: '2026-10-16', meaningId, result: 'wrong', transition: null })])
   })
 
   it('drops answers of a deleted meaning from the summary', async () => {

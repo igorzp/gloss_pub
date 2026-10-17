@@ -1,4 +1,5 @@
 import type { DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
+import { addDays } from '../../shared/rules/dates'
 import { normalizeAnswer } from '../../shared/rules/normalize'
 import type { LocalDate, Word } from '../../shared/types'
 import type { MeaningRepository } from '../repositories/meanings'
@@ -91,7 +92,7 @@ export class WordService {
     return this.found(await this.words.findById(meaning.wordId))
   }
 
-  /** Deleting the last unanswered item of `localDate`'s plan completes that day. */
+  /** Deleting the last unanswered item of today's (or yesterday's, past midnight) plan completes that day. */
   async deleteMeaning(id: number, localDate: LocalDate): Promise<Result<DeleteMeaningResponse>> {
     const meaning = await this.meanings.findById(id)
     if (!meaning) return notFound
@@ -100,7 +101,7 @@ export class WordService {
       this.meanings.deleteStmt(id),
       this.words.deleteIfEmptyStmt(wordId),
       this.meanings.renumberStmt(wordId),
-      this.plans.completeIfDoneStmt(localDate, this.now()),
+      ...this.completeIfDoneStmts(localDate),
     ])
     const word = await this.words.findById(wordId)
     return ok(word ? { word, deletedWordId: null } : { word: null, deletedWordId: wordId })
@@ -108,7 +109,7 @@ export class WordService {
 
   async deleteWord(id: number, localDate: LocalDate): Promise<Result<DeleteWordResponse>> {
     if (!(await this.words.findById(id))) return notFound
-    await this.db.batch([this.words.deleteStmt(id), this.plans.completeIfDoneStmt(localDate, this.now())])
+    await this.db.batch([this.words.deleteStmt(id), ...this.completeIfDoneStmts(localDate)])
     return ok({ deletedWordId: id })
   }
 
@@ -118,6 +119,12 @@ export class WordService {
     if (meaning.progress.stage !== 'new') return { ok: false, error: 'not_new' }
     await this.db.batch([this.meanings.setLearnNextStmt(meaningId, this.now())])
     return this.found(await this.words.findById(meaning.wordId))
+  }
+
+  /** A delete may finish today's plan, or yesterday's when a session crossed midnight. */
+  private completeIfDoneStmts(localDate: LocalDate): D1PreparedStatement[] {
+    const at = this.now()
+    return [this.plans.completeIfDoneStmt(localDate, at), this.plans.completeIfDoneStmt(addDays(localDate, -1), at)]
   }
 
   private found(word: Word | null): Result<Word> {

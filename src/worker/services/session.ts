@@ -102,7 +102,7 @@ export class SessionService {
     if (input.date !== localDate && input.date !== addDays(localDate, -1)) return { ok: false, error: 'bad_date' }
 
     const stored = await this.answers.findById(input.id)
-    if (stored) return this.replay(stored, input.date)
+    if (stored) return this.replay(stored)
 
     const meaning = await this.meanings.findById(input.meaningId)
     if (!meaning) return { ok: false, error: 'not_found' }
@@ -147,9 +147,14 @@ export class SessionService {
         this.plans.completeIfDoneStmt(input.date, at),
       ])
     } catch (e) {
-      // The same answer id raced in from a retry; the batch rolled back, so replay the stored one.
+      // A concurrent request won the race; the batch rolled back. Same id: replay it.
+      // Another id for the same item (unique on local_date, meaning_id): already answered.
       const raced = await this.answers.findById(input.id)
-      if (raced) return this.replay(raced, input.date)
+      if (raced) return this.replay(raced)
+      const current = await this.plans.findItem(input.date, input.meaningId)
+      if (current?.answered || (await this.answers.existsForItem(input.date, input.meaningId))) {
+        return { ok: false, error: 'already_answered' }
+      }
       throw e
     }
 
@@ -167,10 +172,10 @@ export class SessionService {
   }
 
   /** The stored outcome of an already-recorded answer, with the current meaning; writes nothing. */
-  private async replay(stored: StoredAnswer, date: LocalDate): Promise<Result<AnswerResponse>> {
+  private async replay(stored: StoredAnswer): Promise<Result<AnswerResponse>> {
     const [meaning, planComplete]: [Meaning | null, boolean] = await Promise.all([
       this.meanings.findById(stored.meaningId),
-      this.plans.isCompleted(date),
+      this.plans.isCompleted(stored.localDate),
     ])
     if (!meaning) return { ok: false, error: 'not_found' }
     return ok({ result: stored.result, counted: stored.counted, transition: stored.transition, meaning, planComplete })

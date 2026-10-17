@@ -43,6 +43,15 @@ export class AnswerRepository {
       : null
   }
 
+  /** Whether an answer is stored for this plan item (unique on local_date, meaning_id). */
+  async existsForItem(date: LocalDate, meaningId: number): Promise<boolean> {
+    const row = await this.db
+      .prepare('SELECT 1 AS x FROM answers WHERE local_date = ? AND meaning_id = ?')
+      .bind(date, meaningId)
+      .first()
+    return row !== null
+  }
+
   insertStmt(a: NewAnswer): D1PreparedStatement {
     return this.db
       .prepare(

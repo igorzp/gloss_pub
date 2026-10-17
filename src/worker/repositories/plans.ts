@@ -55,9 +55,10 @@ export class PlanRepository {
     )
   }
 
+  /** Marks the item answered only once; an already-answered row keeps its time. */
   markAnsweredStmt(date: LocalDate, meaningId: number, at: string): D1PreparedStatement {
     return this.db
-      .prepare('UPDATE daily_plans SET answered_at = ? WHERE local_date = ? AND meaning_id = ?')
+      .prepare('UPDATE daily_plans SET answered_at = ? WHERE local_date = ? AND meaning_id = ? AND answered_at IS NULL')
       .bind(at, date, meaningId)
   }
 

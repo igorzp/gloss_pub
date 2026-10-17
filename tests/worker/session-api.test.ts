@@ -189,6 +189,36 @@ describe('session api', () => {
     expect(r.body).toEqual({ error: 'already_answered' })
   })
 
+  it('unknown meaning', async () => {
+    const { call, seed } = await setup()
+    await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    const r = await call('POST', '/api/answers', write(999999, 'apple'))
+    expect(r.status).toBe(404)
+    expect(r.body).toEqual({ error: 'not_found' })
+  })
+
+  it('concurrent answer with another id for the same item', async () => {
+    const { call, seed, meaning } = await setup()
+    const [apple] = await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    const id = apple.meanings[0].id
+    const before = await meaning(id)
+    // The other request's answer row landed, but this request already saw the item unanswered.
+    await testEnv.DB.prepare(
+      `INSERT INTO answers (id, meaning_id, local_date, mode, raw_answer, result, used_hint, counted, transition, created_at)
+       VALUES ('other', ?, '2026-10-17', 'write', 'apple', 'correct', 0, 1, NULL, ?)`,
+    )
+      .bind(id, NOW)
+      .run()
+    const r = await call('POST', '/api/answers', write(id, 'apple'))
+    expect(r.status).toBe(409)
+    expect(r.body).toEqual({ error: 'already_answered' })
+    const rows = await testEnv.DB.prepare('SELECT id FROM answers').all<{ id: string }>()
+    expect(rows.results.map((x) => x.id)).toEqual(['other'])
+    expect((await meaning(id)).progress).toEqual(before.progress)
+  })
+
   it('not in plan', async () => {
     const { call, seed } = await setup()
     await seed('Apple', 'Table')
@@ -229,7 +259,7 @@ describe('session api', () => {
     await call('POST', '/api/today/start')
     const r = await call('POST', '/api/answers', choose(apple.meanings[0].id, apple.id))
     expect(r.status).toBe(400)
-    expect(r.body.error).toBe('validation')
+    expect(r.body).toEqual({ error: 'validation', issues: ['mode: this item must be answered in write mode'] })
   })
 
   it('completion', async () => {
@@ -256,6 +286,29 @@ describe('session api', () => {
     expect(d.body.deletedWordId).toBe(table.id)
     const today = await call('GET', '/api/today')
     expect(today.body.completed).toBe(true)
+  })
+
+  it('delete word mid-session completes', async () => {
+    const { call, seed } = await setup()
+    const [apple, table] = await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    await call('POST', '/api/answers', write(apple.meanings[0].id, 'apple'))
+    const d = await call('DELETE', `/api/words/${table.id}`)
+    expect(d.status).toBe(200)
+    const today = await call('GET', '/api/today')
+    expect(today.body.completed).toBe(true)
+  })
+
+  it('delete after midnight completes yesterday', async () => {
+    const { call, seed, headers } = await setup()
+    const [apple, table] = await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    await call('POST', '/api/answers', write(apple.meanings[0].id, 'apple'))
+    const tomorrow = { ...headers, 'X-Local-Date': '2026-10-18' }
+    const d = await call('DELETE', `/api/meanings/${table.meanings[0].id}`, undefined, tomorrow)
+    expect(d.status).toBe(200)
+    const yesterday = await call('GET', '/api/today')
+    expect(yesterday.body.completed).toBe(true)
   })
 
   it('summary', async () => {
