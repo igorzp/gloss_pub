@@ -198,7 +198,7 @@ watch(
       </template>
       <template v-else>
         <p v-if="empty" role="status" class="muted">Nothing to practise in this scope yet.</p>
-        <button type="button" class="primary" @click="start">Start practice</button>
+        <button v-if="!empty" type="button" class="primary" @click="start">Start practice</button>
       </template>
     </template>
     <template v-else-if="phase === 'cards' && card && current">

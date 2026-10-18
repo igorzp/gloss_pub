@@ -44,8 +44,9 @@ export async function loadWords(api: Pick<typeof wordsApi, 'getBootstrap'> = wor
   }
 }
 
-/** Replace the cached settings. Does not bump mutationSeq: settings aren't part of the word list. */
+/** Replace the cached settings. Bumps mutationSeq so an in-flight bootstrap can't overwrite them. */
 export function setSettings(s: Settings): void {
+  mutationSeq++
   wordsState.settings = s
 }
 

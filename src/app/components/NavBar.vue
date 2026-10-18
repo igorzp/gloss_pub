@@ -21,7 +21,9 @@
 .nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
+  min-width: 44px;
   padding: 0 10px;
   color: #3c3c43;
   text-decoration: none;

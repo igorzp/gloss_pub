@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { speak } from '../../src/app/speech'
 
-function fakeSynth(voices: Array<{ lang: string; voiceURI?: string }>, flags = { speaking: false, pending: false }) {
+function fakeSynth(voices: Array<{ lang: string; voiceURI?: string; default?: boolean }>, flags = { speaking: false, pending: false }) {
   const calls: string[] = []
   const spoken: Array<{ text: string; lang: string; voice: unknown }> = []
   const synth = {
@@ -18,13 +18,21 @@ const store = (data: Record<string, string>) => ({ getItem: (k: string) => data[
 describe('speak', () => {
   const voices = [{ lang: 'ru-RU', voiceURI: 'r' }, { lang: 'en-GB', voiceURI: 'x' }]
 
-  it('speaks with the first English voice, without cancelling when idle', () => {
-    const f = fakeSynth(voices)
+  it('speaks with the default English voice, without cancelling when idle', () => {
+    const withDefault = [{ lang: 'ru-RU', voiceURI: 'r', default: true }, { lang: 'en-GB', voiceURI: 'x' }, { lang: 'en-US', voiceURI: 'y', default: true }]
+    const f = fakeSynth(withDefault)
     expect(speak('hello', f.synth, store({}))).toBe(true)
     expect(f.calls).toEqual(['speak'])
     expect(f.spoken[0].text).toBe('hello')
     expect(f.spoken[0].lang).toBe('en-US')
-    expect(f.spoken[0].voice).toBe(voices[1])
+    expect(f.spoken[0].voice).toBe(withDefault[2])
+  })
+
+  it('leaves the voice unset when no English voice is the device default', () => {
+    const f = fakeSynth(voices)
+    expect(speak('hello', f.synth, store({}))).toBe(true)
+    expect(f.spoken[0].lang).toBe('en-US')
+    expect(f.spoken[0].voice).toBeUndefined()
   })
 
   it('cancels first while speaking or pending', () => {
@@ -50,7 +58,7 @@ describe('speak', () => {
     const f = fakeSynth(voices)
     const bad = { getItem: () => { throw new Error('denied') } }
     expect(speak('hi', f.synth, bad)).toBe(true)
-    expect(f.spoken[0].voice).toBe(voices[1])
+    expect(f.spoken[0].voice).toBeUndefined()
   })
 
   it('does not touch storage when there are no voices', () => {
@@ -61,9 +69,10 @@ describe('speak', () => {
     expect(getItem).not.toHaveBeenCalled()
   })
 
-  it('falls back to the first English voice when the stored URI matches nothing', () => {
-    const f = fakeSynth(voices)
+  it('falls back to the default English voice when the stored URI matches nothing', () => {
+    const withDefault = [{ lang: 'ru-RU', voiceURI: 'r' }, { lang: 'en-GB', voiceURI: 'x', default: true }]
+    const f = fakeSynth(withDefault)
     speak('hi', f.synth, store({ 'gloss:voice': 'nope' }))
-    expect(f.spoken[0].voice).toBe(voices[1])
+    expect(f.spoken[0].voice).toBe(withDefault[1])
   })
 })

@@ -6,7 +6,7 @@ function pickVoice(synth: SpeechSynthesis, storage: VoiceStorage | undefined): S
   const voices = synth.getVoices()
   if (voices.length === 0) return undefined
   const stored = getStoredVoice(storage)
-  return (stored ? voices.find((v) => v.voiceURI === stored) : undefined) ?? voices.find((v) => v.lang.startsWith('en'))
+  return (stored ? voices.find((v) => v.voiceURI === stored) : undefined) ?? voices.find((v) => v.default && v.lang.startsWith('en'))
 }
 
 export function speak(

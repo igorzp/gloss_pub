@@ -69,6 +69,19 @@ describe('WordsView', () => {
     expect(w.find('.hint').text()).toBe('rivière')
   })
 
+  it('scrolls the word named by ?open= into view', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      const w = await mountView('/words?open=1')
+      await flushPromises()
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' })
+      w.unmount()
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('expands the word named by ?open=', async () => {
     const w = await mountView('/words?open=1')
     expect(w.text()).toContain('money place')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MeaningSummary from '../components/MeaningSummary.vue'
 import { ApiError } from '../api'
@@ -12,8 +12,16 @@ const route = useRoute()
 const query = ref('')
 const open = ref<number | null>(route.query.open ? Number(route.query.open) : null)
 const error = ref<string | null>(null)
+const items = ref<HTMLElement[]>([])
 
 const visible = computed(() => searchWords(wordsState.words, query.value))
+
+onMounted(async () => {
+  if (open.value === null) return
+  await nextTick()
+  const el = items.value.find((li) => li?.dataset.wordId === String(open.value))
+  el?.scrollIntoView?.({ block: 'start' })
+})
 
 function toggle(id: number) {
   open.value = open.value === id ? null : id
@@ -96,7 +104,7 @@ function retry() {
     </p>
     <p v-else-if="visible.length === 0">No matches.</p>
     <ul v-else class="list">
-      <li v-for="w in visible" :key="w.id">
+      <li v-for="w in visible" :key="w.id" :data-word-id="w.id" ref="items">
         <button type="button" class="toggle" data-testid="word-toggle" :aria-expanded="open === w.id" @click="toggle(w.id)">
           {{ w.text }}
         </button>

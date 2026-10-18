@@ -120,7 +120,16 @@ describe('SettingsView', () => {
     const w = await mountView()
     await w.get('form').trigger('submit')
     await flushPromises()
+    expect(w.text()).toContain("Couldn't save — check your connection")
+  })
+
+  it('shows plain Couldn\'t save on a server error', async () => {
+    vi.mocked(updateSettings).mockRejectedValue(new ApiError('http', 500))
+    const w = await mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
     expect(w.text()).toContain("Couldn't save")
+    expect(w.text()).not.toContain('check your connection')
   })
 
   it('shows Loading… while words load and a retry on failure', async () => {
@@ -146,6 +155,36 @@ describe('SettingsView', () => {
     expect(store['gloss:voice']).toBe('uri-Daniel')
     await w.get('select').setValue('')
     expect('gloss:voice' in store).toBe(false)
+  })
+
+  describe('voices that load without an event (iOS)', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }) })
+    afterEach(() => { vi.useRealTimers() })
+    const options = (w: Awaited<ReturnType<typeof mountView>>) => w.findAll('select option').map((o) => o.text())
+
+    it('re-reads the voices 500ms after mount', async () => {
+      const w = await mountView()
+      expect(options(w)).toEqual(['Device default'])
+      voices = [voice('Samantha', 'en-US')]
+      await vi.advanceTimersByTimeAsync(500)
+      expect(options(w)).toEqual(['Device default', 'Samantha (en-US)'])
+    })
+
+    it('re-reads the voices on focus and pointerdown', async () => {
+      const w = await mountView()
+      voices = [voice('Samantha', 'en-US')]
+      await w.get('select').trigger('focus')
+      expect(options(w)).toEqual(['Device default', 'Samantha (en-US)'])
+      voices = [voice('Samantha', 'en-US'), voice('Daniel', 'en-GB')]
+      await w.get('select').trigger('pointerdown')
+      expect(options(w)).toHaveLength(3)
+    })
+
+    it('clears the timeout on unmount', async () => {
+      const w = await mountView()
+      w.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('shows Device default for an unknown stored URI but keeps it', async () => {

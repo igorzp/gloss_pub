@@ -250,7 +250,7 @@ All routes are under `/api`, JSON in and out, behind Access. All require `X-Loca
 | `GET /api/bootstrap` | All words + meanings (with progress) + settings, in one payload. The client keeps this in memory for search, the word list, answer checking, and distractors. |
 | `GET /api/today` | Today's plan and current position if one exists, otherwise a preview of what Start would include. Read-only. |
 | `POST /api/today/start` | Build today's plan if no non-empty one exists (§6), then return it. |
-| `GET /api/today/summary` | End-of-session summary and streak. |
+| `GET /api/today/summary?date=` | End-of-session summary and streak for `date` (defaults to today). |
 | `POST /api/answers` | `{ id, meaningId, mode, rawAnswer \| chosenWordId, usedHint }`. The server recomputes the result, applies progression, and returns the updated meaning. |
 | `POST /api/words` | Create a word with meanings. On a duplicate `text_norm`, returns `409` with the existing word so the UI can offer "add a meaning instead". |
 | `PATCH /api/words/:id` | Edit the spelling. |
@@ -259,8 +259,9 @@ All routes are under `/api`, JSON in and out, behind Access. All require `X-Loca
 | `PATCH /api/meanings/:id` | Edit a meaning's text fields (progress untouched). |
 | `DELETE /api/meanings/:id` | Delete a meaning (deleting the last meaning deletes the word). |
 | `POST /api/meanings/:id/learn-next` | Put a New meaning at the front of the queue. |
-| `GET /api/stats` | Per-stage counts, most-missed, streak. |
 | `PUT /api/settings` | Update `daily_learning`, `queue_size`. |
+
+There is no statistics endpoint: the Statistics screen computes per-stage counts and most-missed words client-side from the bootstrap data, and takes the streak from `GET /api/today`.
 
 ### 7.1 Worker layering (owner's decision)
 
@@ -271,7 +272,7 @@ route (Hono)  →  service  →  repository  →  D1
 ```
 
 - **Routes** parse and validate input, read `X-Local-Date`, call one service method, and shape the JSON response. No SQL and no business rules.
-- **Services** (`WordService`, `SessionService`, `StatsService`, `SettingsService`) hold the use cases: "create word or report duplicate", "start today", "record answer". They call the rules module for decisions and repositories for data, and they define transaction boundaries.
+- **Services** (`WordService`, `SessionService`, `SettingsService`) hold the use cases: "create word or report duplicate", "start today", "record answer". They call the rules module for decisions and repositories for data, and they define transaction boundaries.
 - **Repositories** (`WordRepository`, `MeaningRepository`, `AnswerRepository`, `PlanRepository`, `SettingsRepository`) are small typed wrappers around D1. They map rows (`snake_case`) to domain types (`camelCase`) and are the only code that contains SQL. Reads return domain objects. Writes come in two forms: one that runs immediately, and one that returns a D1 prepared statement, so a service can combine several repositories' writes into one atomic `batch()` (for example, "record answer" = insert answer + update meaning + mark plan item + maybe insert completion).
 - Each request builds its repositories and services from the D1 binding in a small factory, with no DI framework. Service tests run against a real local D1 through vitest-pool-workers, and rules are tested without any database.
 

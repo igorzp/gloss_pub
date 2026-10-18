@@ -71,9 +71,9 @@ describe('PracticeView', () => {
     expect(w.text()).toContain('meaning of reluctant')
     expect(w.text()).toContain('card 1 of 1')
 
+    await click(w, 'Hint')
     await write(w, 'zzzz')
     expect(w.text()).toContain('The answer is "reluctant"')
-    expect(w.text()).not.toContain('hint used')
     await click(w, 'Next')
     expect(w.text()).toContain('card 2 of 2')
     expect(w.text()).toContain('meaning of reluctant')
@@ -107,9 +107,8 @@ describe('PracticeView', () => {
   it('shows the empty-scope copy for a scope with no meanings', async () => {
     const { w } = await mountView()
     await click(w, 'Review')
-    await click(w, 'Start practice')
     expect(w.text()).toContain('Nothing to practise in this scope yet.')
-    expect(button(w, 'Start practice')).toBeDefined()
+    expect(button(w, 'Start practice')).toBeUndefined()
   })
 
   it('Practice again returns to setup with the same scope and mode selected', async () => {
@@ -196,7 +195,6 @@ describe('PracticeView', () => {
   it('recomputes the empty-scope copy when words change', async () => {
     const { w } = await mountView()
     await click(w, 'Review')
-    await click(w, 'Start practice')
     expect(w.text()).toContain('Nothing to practise in this scope yet.')
     const [first, ...rest] = wordsState.words
     wordsState.words = [{ ...first, meanings: first.meanings.map((m) => ({ ...m, progress: { ...m.progress, stage: 'review' as const } })) }, ...rest]

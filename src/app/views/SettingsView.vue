@@ -56,6 +56,8 @@ async function save() {
       saveError.value = body.issues
         .map((i) => (typeof i === 'string' ? i : [(i as { path?: unknown }).path, (i as { message?: unknown }).message].filter((x) => typeof x === 'string' && x).join(': ')))
         .join('; ')
+    } else if (e instanceof ApiError && e.kind === 'network') {
+      saveError.value = "Couldn't save — check your connection"
     } else {
       saveError.value = "Couldn't save"
     }
@@ -73,14 +75,21 @@ function syncSelected() {
   selected.value = stored && voices.value.some((v) => v.voiceURI === stored) ? stored : ''
 }
 syncSelected()
+function refreshVoices() {
+  voices.value = englishVoices()
+  syncSelected()
+}
 let off: () => void = () => {}
+let timer: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
-  off = onVoicesChanged(() => {
-    voices.value = englishVoices()
-    syncSelected()
-  })
+  off = onVoicesChanged(refreshVoices)
+  // iOS can populate voices without firing voiceschanged.
+  timer = setTimeout(refreshVoices, 500)
 })
-onUnmounted(() => off())
+onUnmounted(() => {
+  off()
+  clearTimeout(timer)
+})
 
 function onSelect() {
   setStoredVoice(selected.value || null)
@@ -135,7 +144,7 @@ onMounted(async () => {
       <template v-else>
         <label>
           Voice
-          <select v-model="selected" @change="onSelect">
+          <select v-model="selected" @change="onSelect" @focus="refreshVoices" @pointerdown="refreshVoices">
             <option value="">Device default</option>
             <option v-for="v in voices" :key="v.voiceURI" :value="v.voiceURI">{{ v.name }} ({{ v.lang }})</option>
           </select>

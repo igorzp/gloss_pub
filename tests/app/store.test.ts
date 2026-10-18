@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../src/app/api'
-import { loadWords, removeWord, sortWords, startVisibilityRefresh, upsertMeaning, upsertWord, wordsState } from '../../src/app/store/words'
+import { loadWords, removeWord, setSettings, sortWords, startVisibilityRefresh, upsertMeaning, upsertWord, wordsState } from '../../src/app/store/words'
 import { meaning, word } from './fixtures'
 
 beforeEach(() => {
@@ -117,6 +117,23 @@ describe('stale refresh guards', () => {
     const boom = new Error('bug')
     await expect(loadWords({ getBootstrap: async () => { throw boom } } as never)).rejects.toBe(boom)
     expect(wordsState.status).toBe('idle')
+  })
+})
+
+describe('setSettings', () => {
+  it('saved settings survive a stale in-flight bootstrap', async () => {
+    let resolveStale!: (v: { words: never[]; settings: { dailyLearning: number; queueSize: number } }) => void
+    const stale = new Promise<{ words: never[]; settings: { dailyLearning: number; queueSize: number } }>((r) => { resolveStale = r })
+    const getBootstrap = vi
+      .fn()
+      .mockReturnValueOnce(stale)
+      .mockResolvedValue({ words: [], settings: { dailyLearning: 5, queueSize: 8 } })
+    const p = loadWords({ getBootstrap })
+    setSettings({ dailyLearning: 5, queueSize: 8 })
+    resolveStale({ words: [], settings: { dailyLearning: 10, queueSize: 15 } })
+    await p
+    expect(wordsState.settings).toEqual({ dailyLearning: 5, queueSize: 8 })
+    expect(getBootstrap).toHaveBeenCalledTimes(2)
   })
 })
 
