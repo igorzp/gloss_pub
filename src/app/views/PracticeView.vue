@@ -10,6 +10,12 @@ import FlashCard from '../components/cards/FlashCard.vue'
 import ChooseCard from '../components/cards/ChooseCard.vue'
 import WriteCard from '../components/cards/WriteCard.vue'
 import CardFeedback from '../components/cards/CardFeedback.vue'
+import StudyHeader from '../components/StudyHeader.vue'
+import FlipCard from '../components/ui/FlipCard.vue'
+import PillGroup from '../components/ui/PillGroup.vue'
+import BusyButton from '../components/ui/BusyButton.vue'
+import Skeleton from '../components/ui/Skeleton.vue'
+import { useStudying } from '../chrome'
 import type { CheckResult } from '../../shared/rules/check'
 import type { AnswerResult, Meaning, Word } from '../../shared/types'
 
@@ -33,6 +39,7 @@ const modes: Array<{ value: PracticeMode; label: string }> = [
   { value: 'write', label: 'Write' },
 ]
 
+const STEP_LABELS = { flashcard: 'Flashcard', choose: 'Choose', write: 'Write' } as const
 const STORAGE_KEY = 'gloss:practice'
 
 function readChoice(): { scope: PracticeScope; mode: PracticeMode } {
@@ -77,6 +84,8 @@ const feedback = ref<Feedback | null>(null)
 const tally = reactive({ correct: 0, wrong: 0, almost: 0 })
 let requeued = new Set<number>()
 
+useStudying(() => phase.value !== 'setup')
+
 watch([scope, mode], ([s, m]) => {
   saveChoice({ scope: s, mode: m })
 })
@@ -99,8 +108,19 @@ const empty = computed(
   () => wordsState.status === 'ready' && practiceMeanings(wordsState.words, scope.value).length === 0,
 )
 
-function retryWords() {
-  loadWords().catch(() => {})
+/** A Retry's request is running: its button shows "Retrying…" and ignores taps. */
+const retrying = ref(false)
+
+async function retryWords() {
+  if (retrying.value) return
+  retrying.value = true
+  try {
+    await loadWords()
+  } catch {
+    // wordsState reports the failure.
+  } finally {
+    retrying.value = false
+  }
 }
 
 function start() {
@@ -170,93 +190,80 @@ watch(
 </script>
 
 <template>
-  <main class="practice">
+  <main class="page">
     <template v-if="phase === 'setup'">
-      <h1>Practice</h1>
-      <div class="segmented" role="group" aria-label="Scope">
-        <button
-          v-for="s in scopes"
-          :key="s.value"
-          type="button"
-          :aria-pressed="scope === s.value"
-          @click="scope = s.value"
-        >{{ s.label }}</button>
-      </div>
-      <div class="segmented" role="group" aria-label="Mode">
-        <button
-          v-for="m in modes"
-          :key="m.value"
-          type="button"
-          :aria-pressed="mode === m.value"
-          @click="mode = m.value"
-        >{{ m.label }}</button>
-      </div>
-      <p v-if="wordsState.status === 'idle' || wordsState.status === 'loading'" class="muted">Loading…</p>
+      <h1 class="screen-title">Practice</h1>
+      <PillGroup v-model="scope" :options="scopes" ariaLabel="Scope" />
+      <PillGroup v-model="mode" :options="modes" ariaLabel="Mode" />
+      <Skeleton v-if="wordsState.status === 'idle' || wordsState.status === 'loading'" :lines="2" />
       <template v-else-if="wordsState.status === 'error'">
         <p role="alert" class="error">Couldn't load your words.</p>
-        <button type="button" @click="retryWords">Retry</button>
+        <BusyButton :busy="retrying" busy-label="Retrying…" @click="retryWords">Retry</BusyButton>
       </template>
       <template v-else>
         <p v-if="empty" role="status" class="muted">Nothing to practise in this scope yet.</p>
-        <button v-if="!empty" type="button" class="primary" @click="start">Start practice</button>
+        <button v-if="!empty" type="button" class="btn-primary start" @click="start">Start practice</button>
       </template>
     </template>
     <template v-else-if="phase === 'cards' && card && current">
-      <p class="progress">card {{ index + 1 }} of {{ queue.length }} · practice</p>
-      <FlashCard
-        v-if="card.step === 'flashcard'"
-        :key="card.key"
-        :meaning="current.meaning"
-        :word="current.word"
-        :words="wordsState.words"
-        @done="onFlashcard"
-      />
-      <ChooseCard
-        v-else-if="card.step === 'choose'"
-        :key="card.key"
-        :meaning="current.meaning"
-        :word="current.word"
-        :words="wordsState.words"
-        :rng="rng"
-        @answer="onAnswer"
-      />
-      <WriteCard
-        v-else
-        :key="card.key"
-        :meaning="current.meaning"
-        :word="current.word"
-        :words="wordsState.words"
-        @answer="onAnswer"
-      />
-      <CardFeedback
-        v-if="feedback"
-        :result="feedback.result"
-        :used-hint="feedback.usedHint"
-        :almost-form="feedback.almostForm"
-        :word="current.word"
-        :note="note"
-        :show-hint-note="false"
-      >
-        <button type="button" class="primary" @click="advance">Next</button>
-      </CardFeedback>
+      <StudyHeader class="header" :index="index" :total="queue.length" :label="STEP_LABELS[card.step]" @close="phase = 'setup'" />
+      <FlipCard class="practice-card" :flipped="!!feedback">
+        <template #front>
+          <FlashCard
+            v-if="card.step === 'flashcard'"
+            :key="card.key"
+            :meaning="current.meaning"
+            :word="current.word"
+            :words="wordsState.words"
+            @done="onFlashcard"
+          />
+          <ChooseCard
+            v-else-if="card.step === 'choose'"
+            :key="card.key"
+            :meaning="current.meaning"
+            :word="current.word"
+            :words="wordsState.words"
+            :rng="rng"
+            @answer="onAnswer"
+          />
+          <WriteCard
+            v-else
+            :key="card.key"
+            :meaning="current.meaning"
+            :word="current.word"
+            :words="wordsState.words"
+            @answer="onAnswer"
+          />
+        </template>
+        <template #back>
+          <CardFeedback
+            v-if="feedback"
+            :result="feedback.result"
+            :used-hint="feedback.usedHint"
+            :almost-form="feedback.almostForm"
+            :word="current.word"
+            :note="note"
+            :show-hint-note="false"
+          >
+            <button type="button" class="btn-primary" @click="advance">Next</button>
+          </CardFeedback>
+        </template>
+      </FlipCard>
     </template>
     <template v-else-if="phase === 'end'">
-      <h1>Practice done</h1>
-      <p class="tally">{{ tallyText }}</p>
-      <button type="button" class="primary" @click="again">Practice again</button>
-      <button type="button" class="primary" @click="router.push('/')">Done</button>
+      <h1 class="screen-title">Practice done</h1>
+      <div class="card end-card">
+        <p class="tally serif">{{ tallyText }}</p>
+        <button type="button" class="btn-primary" @click="again">Practice again</button>
+        <button type="button" class="btn-ghost" @click="router.push('/')">Done</button>
+      </div>
     </template>
   </main>
 </template>
 
 <style scoped>
-.practice { max-width: 640px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
-.segmented { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
-.segmented button { flex: 1 1 auto; min-height: 44px; }
-.segmented button[aria-pressed='true'] { background: #1a1a1a; color: #fff; }
-.progress { color: #666; margin: 0 0 0.75rem; }
-.muted { color: #666; }
-.error { color: #b00020; }
-.tally { font-size: 1.125rem; }
-.primary { width: 100%; min-height: 44px; margin-top: 0.5rem; }
+.header { margin: -8px -16px 16px; }
+.start { width: 100%; margin-top: 8px; }
+.end-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.tally { margin: 0; font-size: 20px; text-align: center; color: var(--ink); }
 </style>

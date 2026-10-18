@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import PracticeView from '../../src/app/views/PracticeView.vue'
 import { wordsState } from '../../src/app/store/words'
 import { updateMeaning, wordsApi } from '../../src/app/wordsApi'
+import { chrome } from '../../src/app/chrome'
 import { postAnswer } from '../../src/app/sessionApi'
 import type { Stage } from '../../src/shared/types'
 import { meaning, progress, word } from './fixtures'
@@ -61,6 +62,31 @@ afterEach(() => {
 })
 
 describe('PracticeView', () => {
+  it('Close during a run returns to setup and shows the tab bar', async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Flashcards')
+    await click(w, 'Start practice')
+    expect(chrome.studying).toBe(true)
+    await w.get('button[aria-label="Close"]').trigger('click')
+    await flushPromises()
+    expect(chrome.studying).toBe(false)
+    expect(button(w, 'Start practice')).toBeDefined()
+  })
+
+  it('the end screen keeps the tab bar hidden', async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Flashcards')
+    await click(w, 'Start practice')
+    await click(w, 'Show word')
+    await click(w, 'Knew it')
+    expect(w.text()).toContain('✅ 1 correct')
+    expect(chrome.studying).toBe(true)
+    await click(w, 'Practice again')
+    expect(chrome.studying).toBe(false)
+  })
+
   it('runs a Known + Write round locally, repeating a wrong card once, then shows the tally', async () => {
     const before = JSON.parse(JSON.stringify(wordsState.words)) as typeof wordsState.words
     const { w, router } = await mountView()
@@ -69,13 +95,13 @@ describe('PracticeView', () => {
     await click(w, 'Start practice')
     expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
     expect(w.text()).toContain('meaning of reluctant')
-    expect(w.text()).toContain('card 1 of 1')
+    expect(w.text()).toContain('1 of 1')
 
     await click(w, 'Hint')
     await write(w, 'zzzz')
     expect(w.text()).toContain('The answer is "reluctant"')
     await click(w, 'Next')
-    expect(w.text()).toContain('card 2 of 2')
+    expect(w.text()).toContain('2 of 2')
     expect(w.text()).toContain('meaning of reluctant')
 
     await write(w, 'zzzz')
@@ -134,7 +160,7 @@ describe('PracticeView', () => {
     await click(w, 'Start practice')
     await click(w, 'Show word')
     await click(w, "Didn't")
-    expect(w.text()).toContain('card 2 of 2')
+    expect(w.text()).toContain('2 of 2')
     await click(w, 'Show word')
     await click(w, 'Knew it')
     expect(w.text()).toContain('✅ 1 correct · ❌ 1 wrong')
@@ -160,7 +186,7 @@ describe('PracticeView', () => {
     wordsState.words = wordsState.words.filter((x) => x.text !== shown)
     await flushPromises()
     expect(w.text()).toContain(`meaning of ${other}`)
-    expect(w.text()).toContain('card 2 of 2')
+    expect(w.text()).toContain('2 of 2')
   })
 
   it('shows Loading… while words load, then lets the round start', async () => {
