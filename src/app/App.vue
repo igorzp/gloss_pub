@@ -13,6 +13,8 @@ onUnmounted(() => stop?.())
 </script>
 
 <template>
-  <RouterView />
-  <TabBar v-if="!chrome.studying" />
+  <div class="shell" :class="{ studying: chrome.studying }">
+    <RouterView />
+    <TabBar v-if="!chrome.studying" />
+  </div>
 </template>

@@ -85,4 +85,14 @@ describe('App', () => {
     expect(w.find('nav').exists()).toBe(false)
     chrome.studying = false
   })
+
+  it('marks its root as studying so pages drop the tab-bar room', async () => {
+    const router = await makeRouter()
+    const w = mount(App, { global: { plugins: [router] } })
+    expect(w.classes()).not.toContain('studying')
+    chrome.studying = true
+    await w.vm.$nextTick()
+    expect(w.classes()).toContain('studying')
+    chrome.studying = false
+  })
 })

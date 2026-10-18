@@ -25,3 +25,15 @@ it('sets light and dark theme-color and paper manifest colours', () => {
   expect(indexHtml).toMatch(/name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)"/i)
   expect(JSON.parse(manifest)).toMatchObject({ background_color: '#faf6ef', theme_color: '#faf6ef' })
 })
+it('has no stopgap padding rule for views without .page', () => {
+  expect(theme).not.toContain(':not(.page)')
+})
+it('counts the bottom safe-area inset once: on .page, not on #app', () => {
+  expect(/#app\s*\{([^}]*)\}/.exec(theme)![1]).not.toContain('safe-area-inset-bottom')
+  expect(/\n\.page\s*\{([^}]*)\}/.exec(theme)![1]).toContain('calc(88px + env(safe-area-inset-bottom))')
+})
+it('drops the tab-bar room while studying', () => {
+  const rule = /\.studying \.page\s*\{([^}]*)\}/.exec(theme)![1]
+  expect(rule).toContain('safe-area-inset-bottom')
+  expect(rule).not.toContain('88px')
+})
