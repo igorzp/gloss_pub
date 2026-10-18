@@ -31,13 +31,13 @@ function pick(id: number) {
 </script>
 
 <template>
-  <div v-if="options" class="card">
+  <div v-if="options" class="choose">
     <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" @hint="usedHint = true" />
     <button
       v-for="o in options"
       :key="o.id"
       type="button"
-      class="option"
+      class="option btn-ghost"
       :disabled="locked && chosen !== o.id"
       :aria-pressed="chosen === o.id"
       @click="pick(o.id)"
@@ -46,5 +46,8 @@ function pick(id: number) {
 </template>
 
 <style scoped>
-.option { display: block; width: 100%; min-height: 44px; margin-bottom: 0.5rem; }
+.choose { display: flex; flex-direction: column; gap: 8px; }
+.choose > :first-child { margin-bottom: 6px; }
+.option { width: 100%; background: var(--card); color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.option[aria-pressed='true'] { border-color: var(--accent); }
 </style>

@@ -23,7 +23,7 @@ function reveal(i: number) {
 </script>
 
 <template>
-  <div class="prompt">
+  <div class="prompt card">
     <p v-if="meaning.partOfSpeech" class="pos">{{ meaning.partOfSpeech }}</p>
     <p class="description">
       <template v-for="(s, i) in segments" :key="i">
@@ -39,8 +39,11 @@ function reveal(i: number) {
 </template>
 
 <style scoped>
-.pos { color: #666; font-style: italic; margin: 0 0 0.25rem; }
-.description { font-size: 1.125rem; margin: 0 0 0.5rem; }
-.examples { margin: 0 0 1rem; padding-left: 1.25rem; }
-.chip { min-height: 44px; padding: 0 0.75rem; }
+.prompt { padding: 16px; box-shadow: 0 3px 10px rgba(60, 40, 20, 0.06); }
+.pos { margin: 0 0 6px; color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.description { margin: 0 0 12px; font-family: var(--serif); font-size: 20px; line-height: 1.35; color: var(--ink); }
+.hint-text { color: var(--muted); }
+.examples { margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; font-family: var(--serif); font-style: italic; color: var(--ink-soft); }
+.examples li + li { margin-top: 6px; }
+.chip { min-height: 44px; padding: 0 12px; border: 1px dashed var(--muted); border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; }
 </style>

@@ -76,6 +76,19 @@ describe('FlashCard', () => {
   })
 })
 
+describe('FlashCard flip', () => {
+  it('FlashCard flips to the word on Show word and still emits done', async () => {
+    const w = mount(FlashCard, { props: base })
+    expect(w.find('.back').exists()).toBe(false)
+    await w.findAll('button').find((b) => b.text() === 'Show word')!.trigger('click')
+    expect(w.find('.back').exists()).toBe(true)
+    expect(w.get('.back').text()).toContain('reluctant')
+    expect(w.get('.front').attributes('aria-hidden')).toBe('true')
+    await w.findAll('button').find((b) => b.text() === "Didn't")!.trigger('click')
+    expect(w.emitted('done')).toEqual([[{ knew: false }]])
+  })
+})
+
 describe('ChooseCard', () => {
   const mk = () => mount(ChooseCard, { props: { ...base, rng: seeded() } })
   const optionButtons = (w: ReturnType<typeof mk>) => w.findAll('button.option')

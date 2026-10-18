@@ -11,8 +11,9 @@ const props = withDefaults(
     word: Word
     note: string | null
     showHintNote?: boolean
+    progress?: string | null
   }>(),
-  { showHintNote: true },
+  { showHintNote: true, progress: null },
 )
 
 const text = computed(() => {
@@ -23,19 +24,34 @@ const text = computed(() => {
 </script>
 
 <template>
-  <div class="feedback">
+  <div :class="['feedback', 'card', `result-${result}`]">
     <p data-testid="feedback" :class="['result', result]">{{ text }}</p>
     <p class="word"><strong>{{ word.text }}</strong> <SpeakButton :text="word.text" /></p>
     <p v-if="note" class="note">{{ note }}</p>
-    <slot />
+    <p v-if="progress" class="progress-line" data-testid="progress-line">{{ progress }}</p>
+    <div class="card-actions"><slot /></div>
   </div>
 </template>
 
 <style scoped>
-.feedback { margin-top: 1rem; }
-.result { font-size: 1.125rem; font-weight: 600; }
-.result.correct { color: #1e7b34; }
-.result.almost { color: #9a6700; }
-.result.wrong { color: #b00020; }
-.note { color: #666; }
+.feedback { padding: 16px; text-align: center; }
+.result { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.word { margin: 8px 0 4px; font-family: var(--serif); font-size: 30px; color: var(--ink); }
+.note { margin: 0; color: var(--ink-soft); }
+.progress-line { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.result-correct { background: var(--result-correct-bg); border-color: var(--result-correct-border); }
+.result-almost { background: var(--result-almost-bg); border-color: var(--result-almost-border); }
+.result-wrong { background: var(--result-wrong-bg); border-color: var(--result-wrong-border); }
+.result.correct { color: var(--result-correct-fg); }
+.result.almost { color: var(--result-almost-fg); }
+.result.wrong { color: var(--result-wrong-fg); }
+.card-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 env(safe-area-inset-bottom);
+}
+.card-actions:empty { display: none; }
 </style>

@@ -36,7 +36,7 @@ function submit() {
 </script>
 
 <template>
-  <div class="card">
+  <div class="write">
     <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" @hint="promptHint = true" />
     <form @submit.prevent="submit">
       <input
@@ -51,20 +51,24 @@ function submit() {
         enterkeyhint="done"
         aria-label="Your answer"
       />
-      <p v-if="anotherWord" role="status">That's another word from your list. Which one is it?</p>
+      <p v-if="anotherWord" class="notice" role="status">That's another word from your list. Which one is it?</p>
       <p v-if="shown >= 1" class="hint-first">{{ hints.firstLetter }}</p>
       <p v-if="shown >= 2" class="hint-length">{{ hints.lengthPattern }}</p>
       <p v-if="shown >= 3" class="hint-translation">{{ hints.translation }}</p>
       <div class="row">
-        <button type="button" :disabled="locked || shown >= maxHints" @click="shown++">Hint</button>
-        <button type="submit" :disabled="locked || value.trim() === ''">Check</button>
+        <button type="button" class="btn-ghost hint-btn" :disabled="locked || shown >= maxHints" @click="shown++">Hint</button>
+        <button type="submit" class="btn-primary check-btn" :disabled="locked || value.trim() === ''">Check</button>
       </div>
     </form>
   </div>
 </template>
 
 <style scoped>
-input { width: 100%; box-sizing: border-box; min-height: 44px; margin-bottom: 0.5rem; }
-.row { display: flex; gap: 0.5rem; }
-.row button { flex: 1; min-height: 44px; }
+.write > :first-child { margin-bottom: 14px; }
+input { width: 100%; margin-bottom: 8px; font-family: var(--serif); border-color: var(--accent); }
+.notice { margin: 0 0 8px; color: var(--ink-soft); }
+.hint-first, .hint-length, .hint-translation { margin: 0 0 8px; color: var(--ink-soft); font-family: var(--serif); }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.hint-btn { flex: 1; }
+.check-btn { flex: 2; }
 </style>

@@ -32,4 +32,14 @@ describe('CardFeedback', () => {
     expect(c.text()).toContain('reluctant: 1 of 2 meanings')
     expect(c.get('button').text()).toBe('Next')
   })
+
+  it('renders the progress line when given', () => {
+    const c = mount(CardFeedback, { props: { ...base, progress: 'Level 1 · 1 more correct to level 2' } })
+    expect(c.get('[data-testid="progress-line"]').text()).toBe('Level 1 · 1 more correct to level 2')
+  })
+
+  it('omits it when null', () => {
+    const c = mount(CardFeedback, { props: { ...base, progress: null } })
+    expect(c.find('[data-testid="progress-line"]').exists()).toBe(false)
+  })
 })
