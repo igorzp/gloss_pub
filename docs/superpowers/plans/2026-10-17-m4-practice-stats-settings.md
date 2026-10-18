@@ -289,3 +289,31 @@ export function setStoredVoice(uri: string | null, storage?: Pick<Storage, 'setI
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run typecheck && npm run build`. Expected: PASS. Then run `npm run dev`, open Settings, change the voice, and tap `Test voice`. Practice tap 🔊 and check it uses the chosen voice.
 - [ ] **Step 5: Commit** `git add -A && git commit -m "feat(app): settings screen, voice picker, navigation"`
+
+---
+
+## Known minor items after M4 (from the final review; none block v1)
+
+**Practice**
+- A practice repeat is appended at the end, so it can sit next to another meaning of the same word.
+- The card counter's total grows as repeats are added.
+- Practice flashcards don't show the multi-meaning note.
+
+**Settings**
+- The settings form accepts `5.0` and `1e1` as 5 and 10. These are valid integers, and the server agrees.
+- The settings issue mapping is dense.
+
+**Other screens**
+- The streak line on Stats has no stale-response guard and has a small layout shift while loading.
+- On a 320px-wide screen, the nav wraps to two rows. It fits on one row at 375px.
+
+**Carried from M3**
+- When the end of the queue isn't usable, a practice repeat goes to the latest valid slot, not strictly the end.
+- A meaning deleted between the read and the batch in `start`/`answer` gives a 500. Retrying recovers.
+- No test covers the concurrent-Start race.
+- An Access-expiry reload loses a half-typed form.
+- A body-less POST without a content type gets a 415 when called directly (curl). The app always sends JSON.
+
+**Device checks still to do on the iPhone**
+- In Settings, the voice list fills in and `Test voice` speaks.
+- 🔊 in Practice uses the chosen voice.
