@@ -9,7 +9,7 @@ import { loadWords, upsertMeaning, wordsState } from '../store/words'
 import FlashCard from '../components/cards/FlashCard.vue'
 import ChooseCard from '../components/cards/ChooseCard.vue'
 import WriteCard from '../components/cards/WriteCard.vue'
-import SpeakButton from '../components/cards/SpeakButton.vue'
+import CardFeedback from '../components/cards/CardFeedback.vue'
 import SessionSummary from '../components/SessionSummary.vue'
 import type { AnswerInput, SummaryResponse } from '../../shared/api'
 import { addDays } from '../../shared/rules/dates'
@@ -65,15 +65,6 @@ function lookup(card: SessionCard): { word: Word; meaning: Meaning } | null {
 const card = computed(() => (phase.value === 'cards' ? queue.value[index.value] ?? null : null))
 const current = computed(() => (card.value ? lookup(card.value) : null))
 const note = computed(() => (card.value && current.value ? meaningNote(current.value.word, card.value.meaningId) : null))
-
-const feedbackText = computed(() => {
-  const f = feedback.value
-  const c = current.value
-  if (!f || !c) return ''
-  if (f.result === 'correct') return f.usedHint ? '✅ Correct (hint used — not counted)' : '✅ Correct'
-  if (f.result === 'almost') return `Almost — it's spelled "${f.localAlmost ?? c.word.text}"`
-  return `The answer is "${c.word.text}"`
-})
 
 function messageFor(e: unknown): string {
   if (e instanceof ApiError && e.kind === 'network') return 'Network error — check your connection'
@@ -207,6 +198,14 @@ function retry() {
   if (c) void send(c)
 }
 
+// A background refresh removed the word or meaning being shown: skip on.
+watch(
+  () => phase.value === 'cards' && !!card.value && !current.value,
+  (vanished) => {
+    if (vanished) void settle()
+  },
+)
+
 watch(
   () => wordsState.status,
   (s) => {
@@ -254,10 +253,14 @@ watch(
         @answer="onAnswer"
       />
       <p v-if="anotherWord" role="status" class="another">That's another word from your list. Which one is it?</p>
-      <div v-if="feedback" class="feedback">
-        <p data-testid="feedback" :class="['result', feedback.result]">{{ feedbackText }}</p>
-        <p class="word"><strong>{{ current.word.text }}</strong> <SpeakButton :text="current.word.text" /></p>
-        <p v-if="note" class="note">{{ note }}</p>
+      <CardFeedback
+        v-if="feedback"
+        :result="feedback.result"
+        :used-hint="feedback.usedHint"
+        :almost-form="feedback.localAlmost"
+        :word="current.word"
+        :note="note"
+      >
         <template v-if="feedback.status === 'error'">
           <p role="alert" class="error">{{ feedback.error }}</p>
           <button type="button" @click="retry">Retry</button>
@@ -267,7 +270,7 @@ watch(
           <button type="button" class="primary" @click="router.push('/')">Back to Today</button>
         </template>
         <button v-else type="button" class="primary" :disabled="feedback.status !== 'acked'" @click="advance">Next</button>
-      </div>
+      </CardFeedback>
     </template>
     <SessionSummary v-else-if="phase === 'summary' && summary" :summary="summary" @done="router.push('/')" />
   </main>
@@ -276,12 +279,6 @@ watch(
 <style scoped>
 .session { max-width: 640px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
 .progress { color: #666; margin: 0 0 0.75rem; }
-.feedback { margin-top: 1rem; }
-.result { font-size: 1.125rem; font-weight: 600; }
-.result.correct { color: #1e7b34; }
-.result.almost { color: #9a6700; }
-.result.wrong { color: #b00020; }
-.note { color: #666; }
 .muted { color: #666; }
 .error { color: #b00020; }
 .primary { width: 100%; min-height: 44px; margin-top: 0.5rem; }

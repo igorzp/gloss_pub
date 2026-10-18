@@ -77,6 +77,20 @@ describe('requeueWrong', () => {
     expect(out[2].practice).toBe(true)
   })
 
+  it('picks the latest valid slot when the end is next to the same word', () => {
+    const ws = [
+      word(1, 'w1', [meaning({ id: 1, wordId: 1 }), meaning({ id: 6, wordId: 1 })]),
+      ...[2, 3, 4, 5].map((i) => word(i, `w${i}`, [meaning({ id: i, wordId: i })])),
+    ]
+    const q = buildQueue(
+      [item(1, 1, 1, 'review', 'write'), ...[2, 3, 4, 5].map((i) => item(i, i, i, 'review', 'write')), item(6, 6, 1, 'review', 'write')],
+      ws,
+    )
+    const out = requeueWrong(q, q[0])
+    expect(out.map((c) => c.meaningId)).toEqual([1, 2, 3, 4, 1, 5, 6])
+    expect(out[4].practice).toBe(true)
+  })
+
   it('returns the queue unchanged for a practice card', () => {
     const q = buildQueue([item(1, 1, 1, 'review', 'write')], five())
     const out = requeueWrong(q, q[0])

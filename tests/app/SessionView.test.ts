@@ -321,6 +321,26 @@ describe('SessionView final review', () => {
     expect(w.get('[data-testid="feedback"]').text()).toBe('✅ Correct (hint used — not counted)')
   })
 
+  describe('vanished card', () => {
+    it('moves to the next card when the shown word is removed', async () => {
+      vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+      const { w } = await mountView()
+      expect(w.text()).toContain('meaning of reluctant')
+      wordsState.words = words.slice(1)
+      await flushPromises()
+      expect(w.text()).toContain('meaning of eager')
+    })
+
+    it('ends with the summary when the last card vanishes', async () => {
+      vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+      const { w } = await mountView()
+      wordsState.words = words.slice(1)
+      await flushPromises()
+      expect(getSummary).toHaveBeenCalledTimes(1)
+      expect(w.text()).toContain('1 correct')
+    })
+  })
+
   describe('stale session on return', () => {
     afterEach(() => {
       vi.useRealTimers()
