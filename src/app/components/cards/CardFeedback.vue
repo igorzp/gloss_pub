@@ -37,7 +37,7 @@ const text = computed(() => {
 .result { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .word { margin: 8px 0 4px; font-family: var(--serif); font-size: 30px; color: var(--ink); }
 .note { margin: 0; color: var(--ink-soft); }
-.progress-line { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.progress-line { margin: 10px 0 0; color: var(--ink-soft); font-size: 14px; }
 .result-correct { background: var(--result-correct-bg); border-color: var(--result-correct-border); }
 .result-almost { background: var(--result-almost-bg); border-color: var(--result-almost-border); }
 .result-wrong { background: var(--result-wrong-bg); border-color: var(--result-wrong-border); }

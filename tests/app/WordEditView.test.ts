@@ -377,6 +377,14 @@ describe('WordEditView', () => {
     await flushPromises()
   })
 
+  it('only the tapped meaning shows Deleting…', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.mocked(deleteMeaning).mockReturnValue(new Promise(() => {}))
+    const { w } = await mountView('/words/1/edit')
+    await button(w, 'Delete this meaning')[1].trigger('click')
+    expect(button(w, 'Deleting…')).toHaveLength(1)
+  })
+
   it('Delete shows Deleting… while the request runs', async () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     let release!: () => void

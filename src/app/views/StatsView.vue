@@ -12,9 +12,9 @@ const retryingStreak = ref(false)
 const retryingWords = ref(false)
 
 async function loadStreak() {
-  streakFailed.value = false
   try {
     streak.value = (await getToday()).streak
+    streakFailed.value = false
   } catch {
     streakFailed.value = true
   }

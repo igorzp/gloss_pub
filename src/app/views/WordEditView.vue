@@ -23,8 +23,10 @@ const original = ref<Word | null>(null)
 const errors = ref<string[]>([])
 const message = ref<string | null>(null)
 const duplicate = ref<Word | null>(null)
-const saving = ref(false)
-const deleting = ref(false)
+const savingAction = ref<'save' | 'add' | null>(null)
+const saving = computed(() => savingAction.value !== null)
+const deletingId = ref<number | null>(null)
+const deleting = computed(() => deletingId.value !== null)
 const retrying = ref(false)
 
 if (!isEdit) {
@@ -94,12 +96,12 @@ async function save() {
   if (saving.value || deleting.value) return
   errors.value = validateForm(form)
   if (errors.value.length > 0) return
-  saving.value = true
+  savingAction.value = 'save'
   try {
     if (!isEdit) await saveNew()
     else await saveEdit()
   } finally {
-    saving.value = false
+    savingAction.value = null
   }
 }
 
@@ -117,7 +119,7 @@ async function saveNew() {
 async function addToExisting() {
   const dup = duplicate.value
   if (!dup || saving.value) return
-  saving.value = true
+  savingAction.value = 'add'
   message.value = null
   try {
     const r = await addMeanings(dup.id, form.meanings.map(meaningInputFromForm))
@@ -125,7 +127,7 @@ async function addToExisting() {
   } catch (e) {
     report(e)
   } finally {
-    saving.value = false
+    savingAction.value = null
   }
 }
 
@@ -176,7 +178,7 @@ async function onDeleteMeaning(id: number) {
     const name = original.value?.text ?? form.text
     if (!confirm(`This is the only meaning — delete "${name}" and all its history?`)) return
   } else if (!confirm('Delete this meaning and its history?')) return
-  deleting.value = true
+  deletingId.value = id
   try {
     const r = await deleteMeaning(id)
     if (r.word) {
@@ -189,7 +191,7 @@ async function onDeleteMeaning(id: number) {
   } catch (e) {
     report(e)
   } finally {
-    deleting.value = false
+    deletingId.value = null
   }
 }
 
@@ -231,7 +233,7 @@ async function retryLoad() {
         :meaning="m"
         :index="i"
         :disabled="saving || deleting"
-        :deleting="deleting"
+        :deleting="deletingId === m.id"
         :can-discard="isEdit || form.meanings.length > 1"
         @remove="onDeleteMeaning(m.id as number)"
         @discard="discardBlock(i)"
@@ -243,12 +245,12 @@ async function retryLoad() {
       <p v-if="message" class="error" role="alert">{{ message }}</p>
       <div v-if="duplicate" class="dup">
         <p>"{{ duplicate.text }}" is already in your list.</p>
-        <BusyButton :busy="saving" busy-label="Saving…" @click="addToExisting">
+        <BusyButton :busy="savingAction === 'add'" :disabled="saving" busy-label="Saving…" @click="addToExisting">
           Add as new meaning(s) of "{{ duplicate.text }}"
         </BusyButton>
       </div>
       <div class="actions">
-        <BusyButton type="submit" class="btn-primary" :busy="saving" :disabled="deleting" busy-label="Saving…">Save</BusyButton>
+        <BusyButton type="submit" class="btn-primary" :busy="savingAction === 'save'" :disabled="saving || deleting" busy-label="Saving…">Save</BusyButton>
         <button type="button" class="btn-ghost" @click="router.push('/words')">Cancel</button>
       </div>
     </form>

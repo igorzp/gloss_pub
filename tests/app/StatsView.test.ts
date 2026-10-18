@@ -67,6 +67,18 @@ describe('StatsView', () => {
     expect(w.text()).toContain('🔥 5-day streak')
   })
 
+  it('keeps the streak Retry mounted as Retrying… while the retry runs', async () => {
+    vi.mocked(getToday).mockRejectedValueOnce(new Error('x'))
+    const w = await mountView()
+    let release!: () => void
+    vi.mocked(getToday).mockReturnValueOnce(new Promise((r) => { release = () => r({ streak: 5 } as never) }))
+    await w.findAll('button').find((b) => b.text() === 'Retry')!.trigger('click')
+    expect(w.text()).toContain('Retrying…')
+    release()
+    await flushPromises()
+    expect(w.text()).toContain('🔥 5-day streak')
+  })
+
   it('shows loading and error states for words', async () => {
     wordsState.status = 'loading'
     let w = await mountView()

@@ -79,36 +79,41 @@ export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDep
   if (callerSignal?.aborted) onCallerAbort()
   else callerSignal?.addEventListener('abort', onCallerAbort)
 
-  let res: Response
   try {
-    res = await doFetch(path, { ...init, headers, redirect: 'manual', signal: controller.signal })
-  } catch (e) {
-    if (timedOut || e instanceof TypeError) throw new ApiError('network')
-    throw e
+    let res: Response
+    try {
+      res = await doFetch(path, { ...init, headers, redirect: 'manual', signal: controller.signal })
+    } catch (e) {
+      if (timedOut || e instanceof TypeError) throw new ApiError('network')
+      throw e
+    }
+
+    if (res.type === 'opaqueredirect') return redirected()
+    if (res.status === 401) throw new ApiError('unauthorized')
+    // The timer keeps running through the body read, so a stalled body also times out.
+    if (!res.ok) {
+      let body: unknown
+      if ((res.headers.get('content-type') ?? '').includes('json')) {
+        try {
+          body = await res.json()
+        } catch {
+          if (timedOut) throw new ApiError('network')
+          body = undefined
+        }
+      }
+      throw new ApiError('http', res.status, body)
+    }
+    // A 2xx that is not JSON is an Access login page, not our API.
+    if (!(res.headers.get('content-type') ?? '').includes('json')) return redirected()
+    try {
+      return (await res.json()) as T
+    } catch {
+      if (timedOut) throw new ApiError('network')
+      return redirected()
+    }
   } finally {
     clearTimeout(timer)
     callerSignal?.removeEventListener('abort', onCallerAbort)
-  }
-
-  if (res.type === 'opaqueredirect') return redirected()
-  if (res.status === 401) throw new ApiError('unauthorized')
-  if (!res.ok) {
-    let body: unknown
-    if ((res.headers.get('content-type') ?? '').includes('json')) {
-      try {
-        body = await res.json()
-      } catch {
-        body = undefined
-      }
-    }
-    throw new ApiError('http', res.status, body)
-  }
-  // A 2xx that is not JSON is an Access login page, not our API.
-  if (!(res.headers.get('content-type') ?? '').includes('json')) return redirected()
-  try {
-    return (await res.json()) as T
-  } catch {
-    return redirected()
   }
 }
 

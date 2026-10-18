@@ -133,6 +133,9 @@ button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+button[aria-busy='true'] {
+  opacity: 1;
+}
 .btn-primary {
   background: var(--accent-strong);
   border-color: var(--accent-strong);

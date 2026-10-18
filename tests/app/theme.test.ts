@@ -17,6 +17,9 @@ it('defines AA-safe accent text and button tokens in both themes', () => {
   for (const block of [light, dark])
     for (const k of ['--accent-text', '--accent-strong']) expect(block).toMatch(new RegExp(`${k}:\\s*#[0-9a-f]{6}`, 'i'))
 })
+it('keeps busy buttons at full opacity', () => {
+  expect(/button\[aria-busy='true'\]\s*\{([^}]*)\}/.exec(theme)![1]).toContain('opacity: 1')
+})
 it('wraps long words inside cards', () => {
   expect(/\.card\s*\{([^}]*)\}/.exec(theme)![1]).toContain('overflow-wrap: anywhere')
 })

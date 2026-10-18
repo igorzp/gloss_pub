@@ -33,6 +33,24 @@ describe('apiFetch', () => {
     expect(err.kind).toBe('network')
   })
 
+  it('times out a body read that never finishes as a network error, without reloading', async () => {
+    for (const status of [200, 500]) {
+      const reload = vi.fn()
+      const fetch = (async (_p: RequestInfo | URL, init?: RequestInit) => {
+        const body = new ReadableStream({
+          start(c) {
+            init?.signal?.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError')))
+          },
+        })
+        return new Response(body, { status, headers: { 'content-type': 'application/json' } })
+      }) as typeof globalThis.fetch
+      const err = await failure(apiFetch('/api/x', undefined, { fetch, reload, timeoutMs: 20, storage: memStorage() }))
+      expect(err).toBeInstanceOf(ApiError)
+      expect(err.kind).toBe('network')
+      expect(reload).not.toHaveBeenCalled()
+    }
+  })
+
   it('defaults the timeout to 15 s', () => {
     expect(REQUEST_TIMEOUT_MS).toBe(15_000)
   })

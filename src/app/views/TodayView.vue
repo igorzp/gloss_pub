@@ -13,7 +13,8 @@ const error = ref('')
 const starting = ref(false)
 /** A Retry's request is running: its button shows "Retrying…" and ignores taps. */
 const retrying = ref(false)
-const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+const formatDate = () => new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+const dateLabel = ref(formatDate())
 
 const unanswered = computed(() => today.value?.items?.filter((i) => !i.answered) ?? [])
 const counts = computed(() => {
@@ -53,6 +54,7 @@ async function load() {
     const t = await getToday()
     if (seq !== loadSeq) return
     today.value = t
+    dateLabel.value = formatDate()
     error.value = ''
   } catch (e) {
     if (seq !== loadSeq) return
