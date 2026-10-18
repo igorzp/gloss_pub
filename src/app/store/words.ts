@@ -44,6 +44,11 @@ export async function loadWords(api: Pick<typeof wordsApi, 'getBootstrap'> = wor
   }
 }
 
+/** Replace the cached settings. Does not bump mutationSeq: settings aren't part of the word list. */
+export function setSettings(s: Settings): void {
+  wordsState.settings = s
+}
+
 export function upsertWord(word: Word): void {
   mutationSeq++
   const rest = wordsState.words.filter((w) => w.id !== word.id)

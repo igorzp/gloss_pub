@@ -1,17 +1,11 @@
-const VOICE_KEY = 'gloss:voice'
+import { getStoredVoice } from './voices'
 
 type VoiceStorage = Pick<Storage, 'getItem'>
 
 function pickVoice(synth: SpeechSynthesis, storage: VoiceStorage | undefined): SpeechSynthesisVoice | undefined {
   const voices = synth.getVoices()
   if (voices.length === 0) return undefined
-  let stored: string | null = null
-  try {
-    const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
-    stored = store?.getItem(VOICE_KEY) ?? null
-  } catch {
-    stored = null
-  }
+  const stored = getStoredVoice(storage)
   return (stored ? voices.find((v) => v.voiceURI === stored) : undefined) ?? voices.find((v) => v.lang.startsWith('en'))
 }
 

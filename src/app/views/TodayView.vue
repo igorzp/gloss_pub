@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError, apiFetch } from '../api'
+import { ApiError } from '../api'
 import { getToday, startToday } from '../sessionApi'
 import type { TodayResponse } from '../../shared/api'
 
@@ -9,7 +9,6 @@ const router = useRouter()
 const today = ref<TodayResponse | null>(null)
 const error = ref('')
 const starting = ref(false)
-const version = ref('')
 
 const unanswered = computed(() => today.value?.items?.filter((i) => !i.answered) ?? [])
 const counts = computed(() => {
@@ -64,22 +63,12 @@ async function start() {
   }
 }
 
-async function loadVersion() {
-  try {
-    const h = await apiFetch<{ version?: unknown }>('/api/health')
-    version.value = typeof h.version === 'string' ? h.version : ''
-  } catch {
-    version.value = ''
-  }
-}
-
 function onVisibility() {
   if (document.visibilityState === 'visible') void load()
 }
 
 onMounted(() => {
   void load()
-  void loadVersion()
   document.addEventListener('visibilitychange', onVisibility)
 })
 onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility))
@@ -100,7 +89,6 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
     </template>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <button v-if="error" type="button" @click="load">Retry</button>
-    <footer v-if="version" class="version">version {{ version }}</footer>
   </main>
 </template>
 
@@ -111,5 +99,4 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
 .primary { width: 100%; min-height: 44px; }
 .muted { color: #666; }
 .error { color: #b00020; }
-.version { margin-top: 2rem; font-size: 12px; color: #8e8e93; }
 </style>

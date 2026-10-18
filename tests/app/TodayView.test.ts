@@ -3,17 +3,12 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import TodayView from '../../src/app/views/TodayView.vue'
 import { wordsState } from '../../src/app/store/words'
-import { apiFetch } from '../../src/app/api'
 import { getToday, startToday } from '../../src/app/sessionApi'
 import type { TodayItem, TodayResponse } from '../../src/shared/api'
 import { meaning, progress, word } from './fixtures'
 
 vi.mock('../../src/app/sessionApi')
 enableAutoUnmount(afterEach)
-vi.mock('../../src/app/api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/app/api')>()
-  return { ...actual, apiFetch: vi.fn() }
-})
 
 const learning = progress({ stage: 'learning', level: 1 })
 const words = [1, 2, 3, 4, 5].map((id) =>
@@ -49,8 +44,6 @@ function button(w: ReturnType<typeof mount>, label: string) {
 beforeEach(() => {
   vi.mocked(getToday).mockReset()
   vi.mocked(startToday).mockReset()
-  vi.mocked(apiFetch).mockReset()
-  vi.mocked(apiFetch).mockResolvedValue({ ok: true, version: 'abc123', db: { dailyLearning: 5, queueSize: 3 } })
   wordsState.words = words
   wordsState.status = 'ready'
   wordsState.error = null
@@ -66,7 +59,7 @@ describe('TodayView', () => {
     const { w, router } = await mountView()
     expect(w.text()).toContain('🔥 4-day streak')
     expect(w.text()).toContain('2 reviews · 3 learning')
-    expect(w.text()).toContain('version abc123')
+    expect(w.text()).not.toContain('version')
     const start = button(w, 'Start')
     expect(start).toBeDefined()
     await start!.trigger('click')
@@ -132,11 +125,9 @@ describe('TodayView', () => {
     expect(button(w, 'Start')).toBeUndefined()
   })
 
-  it('hides the version when health fails and refetches when visible again', async () => {
-    vi.mocked(apiFetch).mockRejectedValue(new Error('down'))
+  it('refetches when visible again', async () => {
     vi.mocked(getToday).mockResolvedValue(today())
     const { w } = await mountView()
-    expect(w.text()).not.toContain('version')
     expect(getToday).toHaveBeenCalledTimes(1)
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
