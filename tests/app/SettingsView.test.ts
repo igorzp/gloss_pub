@@ -132,6 +132,48 @@ describe('SettingsView', () => {
     expect(w.text()).not.toContain('check your connection')
   })
 
+  it('+ raises Learning cards per day and Save sends it', async () => {
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 11, queueSize: 15 } })
+    const w = await mountView()
+    await w.get('button[aria-label="Increase Learning cards per day"]').trigger('click')
+    expect((daily(w).element as HTMLInputElement).value).toBe('11')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateSettings).toHaveBeenCalledWith({ dailyLearning: 11, queueSize: 15 })
+  })
+
+  it('stepper clicks clear Saved', async () => {
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 10, queueSize: 15 } })
+    const w = await mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Saved')
+    await w.get('button[aria-label="Decrease Learning queue size"]').trigger('click')
+    expect(w.text()).not.toContain('Saved')
+  })
+
+  it('− is disabled at 1 and + at 50', async () => {
+    const w = await mountView()
+    await daily(w).setValue('1')
+    expect(w.get('button[aria-label="Decrease Learning cards per day"]').attributes('disabled')).toBeDefined()
+    await daily(w).setValue('50')
+    expect(w.get('button[aria-label="Increase Learning cards per day"]').attributes('disabled')).toBeDefined()
+    expect(w.get('button[aria-label="Decrease Learning cards per day"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('Save shows Saving… while the request runs', async () => {
+    let done!: (v: { settings: { dailyLearning: number; queueSize: number } }) => void
+    vi.mocked(updateSettings).mockReturnValue(new Promise((r) => { done = r }))
+    const w = await mountView()
+    await w.get('form').trigger('submit')
+    const save = w.get('button[type="submit"]')
+    expect(save.text()).toContain('Saving…')
+    expect(save.attributes('aria-busy')).toBe('true')
+    done({ settings: { dailyLearning: 10, queueSize: 15 } })
+    await flushPromises()
+    expect(w.get('button[type="submit"]').text()).toBe('Save')
+  })
+
   it('shows Loading… while words load and a retry on failure', async () => {
     wordsState.settings = null
     wordsState.status = 'loading'

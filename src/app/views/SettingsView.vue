@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import BusyButton from '../components/ui/BusyButton.vue'
+import NumberStepper from '../components/ui/NumberStepper.vue'
+import Skeleton from '../components/ui/Skeleton.vue'
 import { ApiError, apiFetch } from '../api'
 import { updateSettings } from '../settingsApi'
 import { speak } from '../speech'
@@ -16,6 +19,7 @@ const queueError = ref('')
 const saveError = ref('')
 const saved = ref(false)
 const saving = ref(false)
+const retrying = ref(false)
 let filled = false
 
 function prefill() {
@@ -28,6 +32,16 @@ function prefill() {
 prefill()
 
 watch(() => wordsState.settings, prefill)
+
+async function retryLoad() {
+  if (retrying.value) return
+  retrying.value = true
+  try {
+    await loadWords().catch(() => {})
+  } finally {
+    retrying.value = false
+  }
+}
 
 function parse(raw: string, max: number): number | null {
   const t = raw.trim()
@@ -110,35 +124,29 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="settings">
-    <h1>Settings</h1>
+  <main class="page">
+    <h1 class="screen-title">Settings</h1>
 
-    <section>
+    <section class="card">
       <h2>Daily session</h2>
-      <p v-if="!wordsState.settings && wordsState.status !== 'error'" class="muted">Loading…</p>
+      <Skeleton v-if="!wordsState.settings && wordsState.status !== 'error'" :lines="2" />
       <template v-else-if="!wordsState.settings">
         <p role="alert" class="error">Couldn't load your words.</p>
-        <button type="button" @click="loadWords().catch(() => {})">Retry</button>
+        <BusyButton :busy="retrying" busy-label="Retrying…" @click="retryLoad">Retry</BusyButton>
       </template>
       <form v-else novalidate @submit.prevent="save">
-        <label>
-          Learning cards per day
-          <input v-model="daily" name="dailyLearning" type="number" inputmode="numeric" min="1" max="50" @input="saved = false" />
-        </label>
+        <NumberStepper v-model="daily" name="dailyLearning" label="Learning cards per day" :min="1" :max="50" @update:model-value="saved = false" />
         <p v-if="dailyError" role="alert" class="error">{{ dailyError }}</p>
-        <label>
-          Learning queue size
-          <input v-model="queue" name="queueSize" type="number" inputmode="numeric" min="1" max="100" @input="saved = false" />
-        </label>
+        <NumberStepper v-model="queue" name="queueSize" label="Learning queue size" :min="1" :max="100" @update:model-value="saved = false" />
         <p v-if="queueError" role="alert" class="error">{{ queueError }}</p>
         <p class="muted">Changes apply from the next session.</p>
-        <button type="submit" class="primary" :disabled="saving">Save</button>
+        <BusyButton type="submit" class="btn-primary save" :busy="saving" busy-label="Saving…">Save</BusyButton>
         <p v-if="saved" role="status" class="saved">Saved</p>
         <p v-if="saveError" role="alert" class="error">{{ saveError }}</p>
       </form>
     </section>
 
-    <section>
+    <section class="card">
       <h2>Pronunciation</h2>
       <p v-if="!speechAvailable" class="muted">Speech isn't available on this device.</p>
       <template v-else>
@@ -149,11 +157,11 @@ onMounted(async () => {
             <option v-for="v in voices" :key="v.voiceURI" :value="v.voiceURI">{{ v.name }} ({{ v.lang }})</option>
           </select>
         </label>
-        <button type="button" @click="testVoice">Test voice</button>
+        <button type="button" class="btn-ghost test" @click="testVoice">Test voice</button>
       </template>
     </section>
 
-    <section>
+    <section class="card">
       <h2>About</h2>
       <p v-if="version" class="muted">version {{ version }}</p>
     </section>
@@ -161,11 +169,13 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.settings { max-width: 640px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
-label { display: block; margin: 12px 0 4px; }
-input, select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
-.primary { width: 100%; margin-top: 8px; }
-.muted { color: #666; }
-.error { color: #b00020; }
-.saved { color: #1a7f37; }
+section { padding: 16px; margin-bottom: 16px; }
+h2 { margin: 0 0 12px; font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--ink); }
+form { display: flex; flex-direction: column; gap: 12px; }
+label { display: block; color: var(--ink-soft); }
+select { display: block; width: 100%; margin-top: 4px; padding: 0 12px; }
+p { margin: 0; }
+.save { width: 100%; }
+.test { margin-top: 12px; }
+.saved { color: var(--stage-known-fg); }
 </style>
