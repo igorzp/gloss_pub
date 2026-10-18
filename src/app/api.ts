@@ -24,7 +24,10 @@ export interface ApiDeps {
   today?: () => string
   storage?: Pick<Storage, 'getItem' | 'setItem'>
   now?: () => number
+  timeoutMs?: number
 }
+
+export const REQUEST_TIMEOUT_MS = 15_000
 
 const RELOAD_KEY = 'gloss:lastReload'
 const RELOAD_MIN_INTERVAL_MS = 30_000
@@ -64,12 +67,27 @@ export async function apiFetch<T>(path: string, init?: RequestInit, deps: ApiDep
   const headers = new Headers(init?.headers)
   headers.set('X-Local-Date', today())
 
+  // AbortSignal.any needs iOS 17.4+, so chain the caller's signal by hand.
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, deps.timeoutMs ?? REQUEST_TIMEOUT_MS)
+  const callerSignal = init?.signal
+  const onCallerAbort = () => controller.abort()
+  if (callerSignal?.aborted) onCallerAbort()
+  else callerSignal?.addEventListener('abort', onCallerAbort)
+
   let res: Response
   try {
-    res = await doFetch(path, { ...init, headers, redirect: 'manual' })
+    res = await doFetch(path, { ...init, headers, redirect: 'manual', signal: controller.signal })
   } catch (e) {
-    if (e instanceof TypeError) throw new ApiError('network')
+    if (timedOut || e instanceof TypeError) throw new ApiError('network')
     throw e
+  } finally {
+    clearTimeout(timer)
+    callerSignal?.removeEventListener('abort', onCallerAbort)
   }
 
   if (res.type === 'opaqueredirect') return redirected()

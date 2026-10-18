@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch, apiJson, localDate } from '../../src/app/api'
+import { ApiError, REQUEST_TIMEOUT_MS, apiFetch, apiJson, localDate } from '../../src/app/api'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -19,7 +19,37 @@ function memStorage() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
 }
 
+function hanging(): typeof fetch {
+  return ((_p: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_r, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    })) as typeof fetch
+}
+
 describe('apiFetch', () => {
+  it('times out a hanging request as a network error', async () => {
+    const err = await failure(apiFetch('/api/x', undefined, { fetch: hanging(), timeoutMs: 10 }))
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.kind).toBe('network')
+  })
+
+  it('defaults the timeout to 15 s', () => {
+    expect(REQUEST_TIMEOUT_MS).toBe(15_000)
+  })
+
+  it('rethrows when the caller aborts', async () => {
+    const c = new AbortController()
+    const p = apiFetch('/api/x', { signal: c.signal }, { fetch: hanging(), timeoutMs: 1000 })
+    c.abort()
+    const err = await failure(p)
+    expect(err).not.toBeInstanceOf(ApiError)
+  })
+
+  it('does not abort a request that finishes in time', async () => {
+    const r = await apiFetch<{ a: number }>('/api/x', undefined, { fetch: async () => json({ a: 1 }), timeoutMs: 50 })
+    expect(r).toEqual({ a: 1 })
+  })
+
   it('sends X-Local-Date', async () => {
     const fetch = vi.fn(async (_p: RequestInfo | URL, init?: RequestInit) => {
       expect(new Headers(init?.headers).get('X-Local-Date')).toBe('2026-10-17')
