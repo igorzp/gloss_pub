@@ -32,6 +32,10 @@ defineProps<{ flipped: boolean }>()
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+/* Firefox only hides a face's back if the face has its own transform. */
+.front {
+  transform: rotateY(0deg);
+}
 .back {
   transform: rotateY(180deg);
 }

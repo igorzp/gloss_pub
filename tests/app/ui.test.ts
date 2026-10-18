@@ -137,4 +137,8 @@ describe('FlipCard', () => {
   it('has a reduced-motion override', () => {
     expect(flipSource).toContain('prefers-reduced-motion: reduce')
   })
+
+  it('gives the front its own transform so Firefox hides it when flipped', () => {
+    expect(/\.front\s*\{([^}]*)\}/.exec(flipSource)?.[1]).toContain('transform: rotateY(0deg)')
+  })
 })
