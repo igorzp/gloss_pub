@@ -14,6 +14,7 @@
   --accent-ink: #ffffff;
   --track: #efe7da;
   --danger: #b3261e;
+  --card-shadow: 0 3px 10px rgba(60, 40, 20, 0.06);
 
   --stage-new-bg: #eceae6;
   --stage-new-fg: #646a71;
@@ -58,6 +59,7 @@
     --accent-ink: #1e1915;
     --track: #3a3029;
     --danger: #ff8a7a;
+    --card-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 
     --stage-new-bg: #33322f;
     --stage-new-fg: #b4bcc4;

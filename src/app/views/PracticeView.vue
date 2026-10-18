@@ -193,8 +193,8 @@ watch(
   <main class="page">
     <template v-if="phase === 'setup'">
       <h1 class="screen-title">Practice</h1>
-      <PillGroup v-model="scope" :options="scopes" ariaLabel="Scope" />
-      <PillGroup v-model="mode" :options="modes" ariaLabel="Mode" />
+      <PillGroup v-model="scope" class="setup-group" :options="scopes" ariaLabel="Scope" />
+      <PillGroup v-model="mode" class="setup-group" :options="modes" ariaLabel="Mode" />
       <Skeleton v-if="wordsState.status === 'idle' || wordsState.status === 'loading'" :lines="2" />
       <template v-else-if="wordsState.status === 'error'">
         <p role="alert" class="error">Couldn't load your words.</p>
@@ -265,7 +265,8 @@ watch(
 
 <style scoped>
 .header { margin: -8px -16px 16px; }
-.start { width: 100%; margin-top: 8px; }
+.setup-group { margin-bottom: 20px; }
+.start { width: 100%; }
 .end-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .tally { margin: 0; font-size: 20px; text-align: center; color: var(--ink); }
 </style>

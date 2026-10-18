@@ -559,3 +559,15 @@ it('sets light and dark theme-color and paper manifest colours', () => {
   - the new Home Screen icon (needs a fresh Add to Home Screen);
   - a slow answer save, using Settings › Developer › Network Link Conditioner, or Low Data Mode on a weak signal;
   - the flip with Reduce Motion on and off.
+
+---
+
+## M5 notes
+
+Deferred or worth knowing after the final pass (Task 13):
+
+- **Flashcard back:** "Knew it" / "Didn't" sit inside the flipped card, right under the word, not pinned to the bottom of the screen like Next. They are within thumb reach on a short card. Pin them the same way as Next if the owner wants that.
+- **Words search clear button:** the native `type="search"` clear (×) control uses the browser's own colour (blue in Chrome). iOS Safari draws its own grey one. It is not themed.
+- **Stats title:** the screen title reads "Statistics" while the tab says "Stats". It was left as it was.
+- **Error state on a study card:** a failed save shows the error, Retry, and a disabled Next under it (unchanged behaviour from Task 7).
+- **Checked only in desktop Chrome:** the preview check used headless Chrome at 390×844. It could not exercise iOS safe-area insets (`env()` is 0 there), so the inset arithmetic still needs the on-device check.

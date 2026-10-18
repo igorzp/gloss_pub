@@ -39,7 +39,7 @@ function reveal(i: number) {
 </template>
 
 <style scoped>
-.prompt { padding: 16px; box-shadow: 0 3px 10px rgba(60, 40, 20, 0.06); }
+.prompt { padding: 16px; box-shadow: var(--card-shadow); }
 .pos { margin: 0 0 6px; color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 .description { margin: 0 0 12px; font-family: var(--serif); font-size: 20px; line-height: 1.35; color: var(--ink); }
 .hint-text { color: var(--muted); }
