@@ -210,6 +210,13 @@ textarea {
   /* Paper over the strip below the bar, so scrolled content does not show under the home indicator. */
   box-shadow: 0 calc(16px + env(safe-area-inset-bottom)) 0 var(--paper);
 }
+.card-actions .pair {
+  display: flex;
+  gap: 8px;
+}
+.card-actions .pair > * {
+  flex: 1;
+}
 .screen-title {
   margin: 8px 0 16px;
   font-family: var(--serif);

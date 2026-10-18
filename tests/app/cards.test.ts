@@ -58,7 +58,7 @@ describe('CardPrompt', () => {
 })
 
 describe('FlashCard', () => {
-  it('shows hint, flips, and emits done', async () => {
+  it('shows hint, flips to the word on Show word and emits shown', async () => {
     vi.stubGlobal('speechSynthesis', {})
     const w = mount(FlashCard, { props: base })
     expect(w.text()).toContain('неохочий')
@@ -67,25 +67,20 @@ describe('FlashCard', () => {
     await w.get('button').trigger('click')
     expect(w.text()).toContain('reluctant')
     expect(w.find('[aria-label="Pronounce"]').exists()).toBe(true)
-    const knew = w.findAll('button').find((b) => b.text() === 'Knew it')!
-    await knew.trigger('click')
-    expect(w.emitted('done')).toEqual([[{ knew: true }]])
-    const didnt = w.findAll('button').find((b) => b.text() === "Didn't")!
-    await didnt.trigger('click')
-    expect(w.emitted('done')).toEqual([[{ knew: true }], [{ knew: false }]])
+    expect(w.emitted('shown')).toEqual([[]])
   })
 })
 
 describe('FlashCard flip', () => {
-  it('FlashCard flips to the word on Show word and still emits done', async () => {
+  it('FlashCard flips to the word on Show word and leaves Knew it / Didn\'t to the view', async () => {
     const w = mount(FlashCard, { props: base })
     expect(w.find('.back').exists()).toBe(false)
     await w.findAll('button').find((b) => b.text() === 'Show word')!.trigger('click')
     expect(w.find('.back').exists()).toBe(true)
     expect(w.get('.back').text()).toContain('reluctant')
     expect(w.get('.front').attributes('aria-hidden')).toBe('true')
-    await w.findAll('button').find((b) => b.text() === "Didn't")!.trigger('click')
-    expect(w.emitted('done')).toEqual([[{ knew: false }]])
+    expect(w.findAll('button').map((b) => b.text())).not.toContain('Knew it')
+    expect(w.findAll('button').map((b) => b.text())).not.toContain("Didn't")
   })
 })
 

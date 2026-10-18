@@ -81,6 +81,8 @@ const phase = ref<'setup' | 'cards' | 'end'>('setup')
 const queue = ref<SessionCard[]>([])
 const index = ref(0)
 const feedback = ref<Feedback | null>(null)
+/** The flashcard's word is shown: the bottom bar offers Knew it / Didn't. */
+const flashShown = ref(false)
 const tally = reactive({ correct: 0, wrong: 0, almost: 0 })
 let requeued = new Set<number>()
 
@@ -130,6 +132,7 @@ function start() {
   queue.value = q
   index.value = 0
   feedback.value = null
+  flashShown.value = false
   tally.correct = 0
   tally.wrong = 0
   tally.almost = 0
@@ -146,6 +149,7 @@ function settle() {
 
 function advance() {
   feedback.value = null
+  flashShown.value = false
   index.value++
   settle()
 }
@@ -184,6 +188,7 @@ watch(
   (vanished) => {
     if (!vanished) return
     feedback.value = null
+    flashShown.value = false
     settle()
   },
 )
@@ -215,7 +220,7 @@ watch(
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
-            @done="onFlashcard"
+            @shown="flashShown = true"
           />
           <ChooseCard
             v-else-if="card.step === 'choose'"
@@ -248,8 +253,12 @@ watch(
         </template>
       </FlipCard>
       <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
-      <div v-if="feedback" class="card-actions">
-        <button type="button" class="btn-primary" @click="advance">Next</button>
+      <div v-if="feedback || flashShown" class="card-actions">
+        <div v-if="flashShown" class="pair">
+          <button type="button" class="btn-primary" @click="onFlashcard({ knew: true })">Knew it</button>
+          <button type="button" class="btn-ghost" @click="onFlashcard({ knew: false })">Didn't</button>
+        </div>
+        <button v-else type="button" class="btn-primary" @click="advance">Next</button>
       </div>
     </div>
     <template v-else-if="phase === 'end'">

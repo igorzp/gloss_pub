@@ -50,6 +50,8 @@ const feedback = ref<Feedback | null>(null)
 const summary = ref<SummaryResponse | null>(null)
 /** Set when the server said the answer is another word: the card is re-mounted unlocked. */
 const anotherWord = ref(false)
+/** The flashcard's word is shown: the bottom bar offers Knew it / Didn't. */
+const flashShown = ref(false)
 const attempt = ref(0)
 const wordsError = computed(() => wordsState.status === 'error' && !date)
 /** A Retry's request is running: its button shows "Retrying…" and ignores taps. */
@@ -147,6 +149,7 @@ function resetCard() {
   feedback.value = null
   pendingInput = null
   anotherWord.value = false
+  flashShown.value = false
   attempt.value = 0
 }
 
@@ -297,7 +300,7 @@ watch(
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
-            @done="advance"
+            @shown="flashShown = true"
           />
           <ChooseCard
             v-else-if="card.step === 'choose'"
@@ -330,24 +333,30 @@ watch(
       </FlipCard>
       <p v-if="anotherWord" role="status" class="another">That's another word from your list. Which one is it?</p>
       <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
-      <div v-if="feedback" class="card-actions">
-        <template v-if="feedback.status === 'error'">
-          <p role="alert" class="error">{{ feedback.error }}</p>
-          <BusyButton :busy="retrying" busy-label="Retrying…" @click="retry">Retry</BusyButton>
-        </template>
-        <template v-if="feedback.status === 'stale'">
-          <p role="alert" class="error">This session is out of date.</p>
-          <button type="button" class="btn-primary" @click="router.push('/')">Back to Today</button>
-        </template>
-        <template v-else>
-          <p v-if="feedback.status === 'pending' && feedback.slow" role="status" class="saving muted">Saving your answer…</p>
-          <BusyButton
-            class="btn-primary"
-            :busy="feedback.status === 'pending' && feedback.slow"
-            busy-label="Saving…"
-            :disabled="feedback.status !== 'acked'"
-            @click="advance"
-          >Next</BusyButton>
+      <div v-if="feedback || flashShown" class="card-actions">
+        <div v-if="flashShown" class="pair">
+          <button type="button" class="btn-primary" @click="advance">Knew it</button>
+          <button type="button" class="btn-ghost" @click="advance">Didn't</button>
+        </div>
+        <template v-else-if="feedback">
+          <template v-if="feedback.status === 'error'">
+            <p role="alert" class="error">{{ feedback.error }}</p>
+            <BusyButton :busy="retrying" busy-label="Retrying…" @click="retry">Retry</BusyButton>
+          </template>
+          <template v-else-if="feedback.status === 'stale'">
+            <p role="alert" class="error">This session is out of date.</p>
+            <button type="button" class="btn-primary" @click="router.push('/')">Back to Today</button>
+          </template>
+          <template v-else>
+            <p v-if="feedback.status === 'pending' && feedback.slow" role="status" class="saving muted">Saving your answer…</p>
+            <BusyButton
+              class="btn-primary"
+              :busy="feedback.status === 'pending' && feedback.slow"
+              busy-label="Saving…"
+              :disabled="feedback.status !== 'acked'"
+              @click="advance"
+            >Next</BusyButton>
+          </template>
         </template>
       </div>
     </div>
@@ -358,5 +367,6 @@ watch(
 <style scoped>
 .header { margin: -8px -16px 16px; }
 .saving { margin: 0; text-align: center; font-size: 14px; }
+.card-actions .error { margin: 0; }
 .another { margin: 12px 0 0; color: var(--ink-soft); }
 </style>
