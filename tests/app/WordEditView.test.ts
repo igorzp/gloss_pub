@@ -329,4 +329,67 @@ describe('WordEditView', () => {
     expect(w.text()).toContain('This word changed on another device — refreshed.')
     expect(wordsApi.getBootstrap).toHaveBeenCalled()
   })
+
+  it('prefills the word from ?text=', async () => {
+    const { w } = await mountView('/words/new?text=%20serendipity%20')
+    expect((w.find('[data-testid="word-input"]').element as HTMLInputElement).value).toBe('serendipity')
+  })
+
+  it('ignores a blank ?text=', async () => {
+    const { w } = await mountView('/words/new?text=%20%20')
+    expect((w.find('[data-testid="word-input"]').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('ignores ?text= when editing', async () => {
+    const { w } = await mountView('/words/1/edit?text=other')
+    expect((w.find('[data-testid="word-input"]').element as HTMLInputElement).value).toBe('bank')
+  })
+
+  it('picks a part of speech with pills', async () => {
+    vi.mocked(createWord).mockResolvedValue({ word: word(5, 'run') })
+    const { w } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('run')
+    await w.find('[data-testid="description"]').setValue('to move fast')
+    await w.find('[data-testid="pos"]').findAll('button').filter((b) => b.text() === 'verb')[0].trigger('click')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(createWord).toHaveBeenCalledWith({
+      text: 'run',
+      meanings: [{ partOfSpeech: 'verb', description: 'to move fast', examples: [], alsoAccept: [] }],
+    })
+  })
+
+  it('Save shows Saving… and ignores repeat taps', async () => {
+    let release!: () => void
+    vi.mocked(createWord).mockReturnValue(new Promise((r) => { release = () => r({ word: word(5, 'x') }) }))
+    const { w } = await mountView('/words/new')
+    await w.find('[data-testid="word-input"]').setValue('x')
+    await w.find('[data-testid="description"]').setValue('y')
+    const save = w.find('button[type="submit"]')
+    await save.trigger('click')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(save.text()).toContain('Saving…')
+    expect(save.attributes('aria-busy')).toBe('true')
+    await w.find('form').trigger('submit')
+    expect(createWord).toHaveBeenCalledTimes(1)
+    release()
+    await flushPromises()
+  })
+
+  it('Delete shows Deleting… while the request runs', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    let release!: () => void
+    vi.mocked(deleteMeaning).mockReturnValue(
+      new Promise((r) => { release = () => r({ word: word(1, 'bank', [bank.meanings[0]]), deletedWordId: null }) }),
+    )
+    const { w } = await mountView('/words/1/edit')
+    const del = button(w, 'Delete this meaning')[1]
+    await del.trigger('click')
+    await del.trigger('click')
+    expect(deleteMeaning).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('Deleting…')
+    release()
+    await flushPromises()
+  })
 })

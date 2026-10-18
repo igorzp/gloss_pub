@@ -1,26 +1,26 @@
 <script setup lang="ts">
 import type { MeaningForm } from '../wordForm'
+import BusyButton from './ui/BusyButton.vue'
+import PillGroup from './ui/PillGroup.vue'
 
-defineProps<{ meaning: MeaningForm; index: number; disabled?: boolean; canDiscard?: boolean }>()
+defineProps<{ meaning: MeaningForm; index: number; disabled?: boolean; deleting?: boolean; canDiscard?: boolean }>()
 defineEmits<{ remove: []; discard: [] }>()
 
 const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
+const options = [{ value: '', label: '—' }, ...parts.map((p) => ({ value: p, label: p }))]
 </script>
 
 <template>
-  <fieldset class="block">
+  <fieldset class="block card">
     <legend>Meaning {{ index + 1 }}</legend>
-    <label>
-      Part of speech
-      <select v-model="meaning.partOfSpeech" data-testid="pos">
-        <option value="">—</option>
-        <option v-for="p in parts" :key="p" :value="p">{{ p }}</option>
-      </select>
-    </label>
+    <div class="field">
+      <span class="label">Part of speech</span>
+      <PillGroup v-model="meaning.partOfSpeech" :options="options" ariaLabel="Part of speech" data-testid="pos" />
+    </div>
     <label>
       Description
       <textarea v-model="meaning.description" rows="3" data-testid="description" />
-      <small>Put translation hints in [brackets]</small>
+      <small class="muted">Put translation hints in [brackets]</small>
     </label>
     <label>
       Examples
@@ -32,7 +32,7 @@ const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
         spellcheck="false"
         data-testid="examples"
       />
-      <small>One example per line</small>
+      <small class="muted">One example per line</small>
     </label>
     <label>
       Also accept
@@ -44,40 +44,48 @@ const parts = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
         spellcheck="false"
         data-testid="also-accept"
       />
-      <small>Comma-separated, e.g. ran, run</small>
+      <small class="muted">Comma-separated, e.g. ran, run</small>
     </label>
-    <button v-if="meaning.id !== null" type="button" class="danger" :disabled="disabled" @click="$emit('remove')">
+    <BusyButton
+      v-if="meaning.id !== null"
+      class="btn-danger"
+      :busy="deleting"
+      :disabled="disabled"
+      busy-label="Deleting…"
+      @click="$emit('remove')"
+    >
       Delete this meaning
-    </button>
-    <button v-else-if="canDiscard" type="button" @click="$emit('discard')">Remove</button>
+    </BusyButton>
+    <button v-else-if="canDiscard" type="button" class="btn-ghost" @click="$emit('discard')">Remove</button>
   </fieldset>
 </template>
 
 <style scoped>
 .block {
-  border: 1px solid #e5e5ea;
-  border-radius: 8px;
   padding: 12px;
   margin: 0 0 16px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-label {
+legend {
+  font-family: var(--serif);
+  color: var(--ink);
+  padding: 0 4px;
+}
+label,
+.field {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-weight: 600;
-}
-label small {
-  font-weight: 400;
-  color: #6e6e73;
+  color: var(--ink);
 }
 textarea {
-  font-size: 16px;
   font-family: inherit;
 }
-.danger {
-  color: #c00;
+small {
+  font-weight: 400;
 }
 </style>

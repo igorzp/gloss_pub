@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BusyButton from '../components/ui/BusyButton.vue'
+import Skeleton from '../components/ui/Skeleton.vue'
 import MeaningFields from '../components/MeaningFields.vue'
 import { ApiError } from '../api'
 import { STALE_MESSAGE, isStaleError, loadWords, removeWord, upsertWord, wordsState } from '../store/words'
@@ -22,6 +24,14 @@ const errors = ref<string[]>([])
 const message = ref<string | null>(null)
 const duplicate = ref<Word | null>(null)
 const saving = ref(false)
+const deleting = ref(false)
+const retrying = ref(false)
+
+if (!isEdit) {
+  const q = route.query.text
+  const text = (Array.isArray(q) ? q[0] : q)?.trim()
+  if (text) form.text = text
+}
 
 if (isEdit) {
   let stop: (() => void) | null = null
@@ -81,6 +91,7 @@ async function finish(word: Word) {
 async function save() {
   message.value = null
   duplicate.value = null
+  if (saving.value || deleting.value) return
   errors.value = validateForm(form)
   if (errors.value.length > 0) return
   saving.value = true
@@ -105,7 +116,7 @@ async function saveNew() {
 
 async function addToExisting() {
   const dup = duplicate.value
-  if (!dup) return
+  if (!dup || saving.value) return
   saving.value = true
   message.value = null
   try {
@@ -154,6 +165,7 @@ function discardBlock(i: number) {
 }
 
 async function onDeleteMeaning(id: number) {
+  if (deleting.value || saving.value) return
   message.value = null
   const saved = form.meanings.filter((m) => m.id !== null)
   if (saved.length === 1) {
@@ -164,6 +176,7 @@ async function onDeleteMeaning(id: number) {
     const name = original.value?.text ?? form.text
     if (!confirm(`This is the only meaning — delete "${name}" and all its history?`)) return
   } else if (!confirm('Delete this meaning and its history?')) return
+  deleting.value = true
   try {
     const r = await deleteMeaning(id)
     if (r.word) {
@@ -175,24 +188,32 @@ async function onDeleteMeaning(id: number) {
     }
   } catch (e) {
     report(e)
+  } finally {
+    deleting.value = false
   }
 }
 
-function retryLoad() {
-  void loadWords().catch(() => {})
+async function retryLoad() {
+  if (retrying.value) return
+  retrying.value = true
+  try {
+    await loadWords().catch(() => {})
+  } finally {
+    retrying.value = false
+  }
 }
 </script>
 
 <template>
   <main class="page">
     <div v-if="isEdit && wordsState.status === 'error' && !original">
-      <p class="errors">Could not load words.</p>
-      <button type="button" @click="retryLoad">Retry</button>
+      <p class="error">Could not load words.</p>
+      <BusyButton :busy="retrying" busy-label="Retrying…" @click="retryLoad">Retry</BusyButton>
     </div>
-    <p v-else-if="isEdit && wordsState.status !== 'ready'">Loading…</p>
+    <Skeleton v-else-if="isEdit && wordsState.status !== 'ready'" />
     <p v-else-if="isEdit && !original && !existing">Word not found</p>
     <form v-else novalidate @submit.prevent="save">
-      <h1>{{ isEdit ? 'Edit word' : 'New word' }}</h1>
+      <h1 class="screen-title">{{ isEdit ? 'Edit word' : 'New word' }}</h1>
       <label class="field">
         Word
         <input
@@ -209,45 +230,41 @@ function retryLoad() {
         :key="m.id ?? `new-${i}`"
         :meaning="m"
         :index="i"
-        :disabled="saving"
+        :disabled="saving || deleting"
+        :deleting="deleting"
         :can-discard="isEdit || form.meanings.length > 1"
         @remove="onDeleteMeaning(m.id as number)"
         @discard="discardBlock(i)"
       />
-      <button type="button" @click="form.meanings.push(emptyMeaningForm())">+ Add another meaning</button>
-      <ul v-if="errors.length" class="errors">
+      <button type="button" class="btn-ghost" @click="form.meanings.push(emptyMeaningForm())">+ Add another meaning</button>
+      <ul v-if="errors.length" class="error">
         <li v-for="e in errors" :key="e">{{ e }}</li>
       </ul>
-      <p v-if="message" class="errors">{{ message }}</p>
+      <p v-if="message" class="error" role="alert">{{ message }}</p>
       <div v-if="duplicate" class="dup">
         <p>"{{ duplicate.text }}" is already in your list.</p>
-        <button type="button" :disabled="saving" @click="addToExisting">
+        <BusyButton :busy="saving" busy-label="Saving…" @click="addToExisting">
           Add as new meaning(s) of "{{ duplicate.text }}"
-        </button>
+        </BusyButton>
       </div>
       <div class="actions">
-        <button type="submit" :disabled="saving">Save</button>
-        <button type="button" @click="router.push('/words')">Cancel</button>
+        <BusyButton type="submit" class="btn-primary" :busy="saving" :disabled="deleting" busy-label="Saving…">Save</BusyButton>
+        <button type="button" class="btn-ghost" @click="router.push('/words')">Cancel</button>
       </div>
     </form>
   </main>
 </template>
 
 <style scoped>
-.page {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 16px;
-}
 .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-weight: 600;
+  color: var(--ink);
   margin-bottom: 16px;
 }
-.errors {
-  color: #c00;
+.error {
   margin: 12px 0;
 }
 .actions {
