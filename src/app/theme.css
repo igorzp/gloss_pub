@@ -99,6 +99,10 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
 }
+/* Keep old-style view wrappers clear of the fixed tab bar; .page reserves its own room. */
+#app > :not(.page):not(nav) {
+  padding-bottom: 88px;
+}
 
 /* Controls: 16px text (stops iOS zoom) and 44px tap targets. A bare button looks like .btn-ghost. */
 button,

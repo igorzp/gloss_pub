@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
-import NavBar from './components/NavBar.vue'
+import TabBar from './components/TabBar.vue'
+import { chrome } from './chrome'
 import { loadWords, startVisibilityRefresh } from './store/words'
 
 let stop: (() => void) | undefined
@@ -12,6 +13,6 @@ onUnmounted(() => stop?.())
 </script>
 
 <template>
-  <NavBar />
   <RouterView />
+  <TabBar v-if="!chrome.studying" />
 </template>
