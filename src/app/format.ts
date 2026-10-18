@@ -29,3 +29,18 @@ export function stageTone(p: Progress): 'new' | 'learning' | 'review' | 'known' 
 export function stageChip(p: Progress, today: LocalDate): string {
   return p.stage === 'review' && p.dueDate ? `${stageBadge(p)} · ${formatDate(p.dueDate, today)}` : stageBadge(p)
 }
+
+/** One chip per distinct label across a word's meanings, in meaning order, with how many meanings share it. */
+export function wordChips(
+  ps: Progress[],
+  today: LocalDate,
+): Array<{ label: string; tone: ReturnType<typeof stageTone>; count: number }> {
+  const chips: Array<{ label: string; tone: ReturnType<typeof stageTone>; count: number }> = []
+  for (const p of ps) {
+    const label = stageChip(p, today)
+    const same = chips.find((c) => c.label === label)
+    if (same) same.count++
+    else chips.push({ label, tone: stageTone(p), count: 1 })
+  }
+  return chips
+}

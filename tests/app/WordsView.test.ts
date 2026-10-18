@@ -246,7 +246,15 @@ describe('WordsView', () => {
     await flushPromises()
   })
 
-  it('shows a coloured stage chip per meaning on the card', async () => {
+  it('shows one chip with a count when meanings share a stage', async () => {
+    const learning = progress({ stage: 'learning', level: 1 })
+    wordsState.words = [word(1, 'bank', [meaning({ id: 1, wordId: 1, progress: learning }), meaning({ id: 2, wordId: 1, position: 2, progress: learning })])]
+    const w = await mountView()
+    const chips = w.findAll('.chip')
+    expect(chips.map((c) => c.text())).toEqual(['Learning L1 ×2'])
+  })
+
+  it('shows a coloured chip for each distinct stage on the card', async () => {
     const w = await mountView()
     const chips = w.findAll('li')[1].findAll('.chip')
     expect(chips.map((c) => c.text())).toEqual(['New', 'Review · Oct 20'])

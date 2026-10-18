@@ -5,7 +5,7 @@ import MeaningSummary from '../components/MeaningSummary.vue'
 import BusyButton from '../components/ui/BusyButton.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import { ApiError, localDate } from '../api'
-import { stageChip, stageTone } from '../format'
+import { wordChips } from '../format'
 import { searchWords, showAddCard } from '../search'
 import { splitDescription } from '../../shared/rules/hints'
 import { STALE_MESSAGE, isStaleError, loadWords, removeWord, upsertWord, wordsState } from '../store/words'
@@ -155,7 +155,7 @@ async function retry() {
               </template>
             </span>
             <span class="chips">
-              <span v-for="m in w.meanings" :key="m.id" class="chip" :class="`tone-${stageTone(m.progress)}`">{{ stageChip(m.progress, today) }}</span>
+              <span v-for="c in wordChips(w.meanings.map((m) => m.progress), today)" :key="c.label" class="chip" :class="`tone-${c.tone}`">{{ c.label }}<template v-if="c.count > 1"> ×{{ c.count }}</template></span>
             </span>
           </button>
           <div v-if="open === w.id" class="details">

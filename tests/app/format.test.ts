@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, stageBadge, stageChip, stageTone } from '../../src/app/format'
+import { formatDate, stageBadge, stageChip, stageTone, wordChips } from '../../src/app/format'
 import { progress } from './fixtures'
 
 describe('stageBadge', () => {
@@ -35,4 +35,23 @@ describe('stageChip', () => {
     expect(stageChip(progress({ stage: 'learning', level: 2, dueDate: '2026-10-21' }), '2026-10-17')).toBe('Learning L2')
     expect(stageChip(progress({ stage: 'known', dueDate: '2026-10-21' }), '2026-10-17')).toBe('Known')
   })
+})
+
+describe('wordChips', () => {
+  const today = '2026-10-17'
+  it('merges meanings with the same chip into one with a count', () =>
+    expect(wordChips([progress({ stage: 'learning', level: 1 }), progress({ stage: 'learning', level: 1 })], today)).toEqual([
+      { label: 'Learning L1', tone: 'learning', count: 2 },
+    ]))
+  it('keeps different chips apart, in meaning order', () =>
+    expect(
+      wordChips([progress({ stage: 'new' }), progress({ stage: 'review', dueDate: '2026-10-20' }), progress({ stage: 'new' })], today),
+    ).toEqual([
+      { label: 'New', tone: 'new', count: 2 },
+      { label: 'Review · Oct 20', tone: 'review', count: 1 },
+    ]))
+  it('keeps review chips with different dates apart', () =>
+    expect(
+      wordChips([progress({ stage: 'review', dueDate: '2026-10-20' }), progress({ stage: 'review', dueDate: '2026-10-21' })], today).map((c) => c.label),
+    ).toEqual(['Review · Oct 20', 'Review · Oct 21']))
 })
