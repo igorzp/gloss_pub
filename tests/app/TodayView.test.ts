@@ -133,4 +133,46 @@ describe('TodayView', () => {
     await flushPromises()
     expect(getToday).toHaveBeenCalledTimes(2)
   })
+
+  it('shows no progress bar before Start', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ preview: { reviews: 2, learning: 3 } }))
+    const { w } = await mountView()
+    expect(w.find('[role="progressbar"]').exists()).toBe(false)
+  })
+
+  it('shows the progress bar with "4 of 12 done" while resuming', async () => {
+    const items = Array.from({ length: 12 }, (_, i) => item(i + 1, { answered: i < 4 }))
+    vi.mocked(getToday).mockResolvedValue(today({ items }))
+    const { w } = await mountView()
+    const bar = w.get('[role="progressbar"]')
+    expect(bar.attributes('aria-label')).toBe('4 of 12 done')
+    expect(bar.attributes('aria-valuenow')).toBe('4')
+    expect(bar.attributes('aria-valuemin')).toBe('0')
+    expect(bar.attributes('aria-valuemax')).toBe('12')
+  })
+
+  it('shows a full bar when done', async () => {
+    vi.mocked(getToday).mockResolvedValue(
+      today({ items: [item(1, { answered: true }), item(2, { answered: true })], completed: true }),
+    )
+    const { w } = await mountView()
+    const bar = w.get('[role="progressbar"]')
+    expect(bar.attributes('aria-label')).toBe('2 of 2 done')
+    expect(bar.attributes('aria-valuenow')).toBe(bar.attributes('aria-valuemax'))
+  })
+
+  it('Start tapped three times calls startToday once and shows Starting…', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ preview: { reviews: 1, learning: 1 } }))
+    let release!: (t: TodayResponse) => void
+    vi.mocked(startToday).mockReturnValue(new Promise<TodayResponse>((r) => (release = r)))
+    const { w } = await mountView()
+    const start = button(w, 'Start')!
+    await start.trigger('click')
+    await start.trigger('click')
+    await start.trigger('click')
+    expect(startToday).toHaveBeenCalledTimes(1)
+    expect(button(w, 'Starting…')).toBeDefined()
+    release(today({ items: [item(1), item(2)] }))
+    await flushPromises()
+  })
 })
