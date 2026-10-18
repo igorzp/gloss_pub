@@ -7,8 +7,10 @@
   --line: #ebe3d6;
   --ink: #2b2622;
   --ink-soft: #5d544b;
-  --muted: #8a7f72;
+  --muted: #7a6f62;
   --accent: #c4572f;
+  --accent-text: #b7522c;
+  --accent-strong: #be5530;
   --accent-ink: #ffffff;
   --track: #efe7da;
   --danger: #b3261e;
@@ -51,6 +53,8 @@
     --ink-soft: #c9bcab;
     --muted: #a39786;
     --accent: #e07a4f;
+    --accent-text: #e07a4f;
+    --accent-strong: #e07a4f;
     --accent-ink: #1e1915;
     --track: #3a3029;
     --danger: #ff8a7a;
@@ -129,8 +133,8 @@ button:disabled {
   cursor: default;
 }
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--accent-ink);
   font-weight: 600;
 }

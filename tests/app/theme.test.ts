@@ -4,12 +4,18 @@ import manifest from '../../public/manifest.webmanifest?raw'
 
 it('defines the Paper light tokens', () => {
   for (const [k, v] of [['--paper', '#faf6ef'], ['--card', '#ffffff'], ['--line', '#ebe3d6'], ['--ink', '#2b2622'],
-    ['--ink-soft', '#5d544b'], ['--muted', '#8a7f72'], ['--accent', '#c4572f'], ['--track', '#efe7da']])
+    ['--ink-soft', '#5d544b'], ['--muted', '#7a6f62'], ['--accent', '#c4572f'], ['--track', '#efe7da']])
     expect(theme).toMatch(new RegExp(`${k}:\\s*${v}`, 'i'))
 })
 it('overrides tokens for system dark mode', () => {
   expect(theme).toMatch(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{[^}]*--paper:/)
   expect(theme).toContain('color-scheme: light dark')
+})
+it('defines AA-safe accent text and button tokens in both themes', () => {
+  const dark = /@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(theme)![1]
+  const light = theme.slice(0, theme.indexOf('@media'))
+  for (const block of [light, dark])
+    for (const k of ['--accent-text', '--accent-strong']) expect(block).toMatch(new RegExp(`${k}:\\s*#[0-9a-f]{6}`, 'i'))
 })
 it('wraps long words inside cards', () => {
   expect(/\.card\s*\{([^}]*)\}/.exec(theme)![1]).toContain('overflow-wrap: anywhere')
