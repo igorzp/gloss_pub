@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PracticeView from '../../src/app/views/PracticeView.vue'
 import { wordsState } from '../../src/app/store/words'
-import { updateMeaning } from '../../src/app/wordsApi'
+import { updateMeaning, wordsApi } from '../../src/app/wordsApi'
 import { postAnswer } from '../../src/app/sessionApi'
 import type { Stage } from '../../src/shared/types'
 import { meaning, progress, word } from './fixtures'
@@ -162,5 +162,68 @@ describe('PracticeView', () => {
     await flushPromises()
     expect(w.text()).toContain(`meaning of ${other}`)
     expect(w.text()).toContain('card 2 of 2')
+  })
+
+  it('shows Loading… while words load, then lets the round start', async () => {
+    wordsState.words = []
+    wordsState.status = 'loading'
+    const { w } = await mountView()
+    expect(w.text()).toContain('Loading…')
+    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+    expect(button(w, 'Start practice')).toBeUndefined()
+    wordsState.words = structuredClone(words)
+    wordsState.status = 'ready'
+    await flushPromises()
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
+  })
+
+  it('shows an error with Retry that reloads the words', async () => {
+    wordsState.words = []
+    wordsState.status = 'error'
+    vi.mocked(wordsApi.getBootstrap).mockReset()
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3 } })
+    const { w } = await mountView()
+    expect(w.text()).toContain("Couldn't load your words.")
+    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+    expect(button(w, 'Start practice')).toBeUndefined()
+    await click(w, 'Retry')
+    expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
+    expect(button(w, 'Start practice')).toBeDefined()
+  })
+
+  it('recomputes the empty-scope copy when words change', async () => {
+    const { w } = await mountView()
+    await click(w, 'Review')
+    await click(w, 'Start practice')
+    expect(w.text()).toContain('Nothing to practise in this scope yet.')
+    const [first, ...rest] = wordsState.words
+    wordsState.words = [{ ...first, meanings: first.meanings.map((m) => ({ ...m, progress: { ...m.progress, stage: 'review' as const } })) }, ...rest]
+    await flushPromises()
+    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+  })
+
+  it('runs a Choose round locally: correct, then wrong', async () => {
+    const before = JSON.parse(JSON.stringify(wordsState.words)) as typeof wordsState.words
+    const { w } = await mountView()
+    await click(w, 'Learning')
+    await click(w, 'Choose')
+    await click(w, 'Start practice')
+    const target = () => (w.text().includes('meaning of eager') ? 'eager' : 'brave')
+    const first = target()
+    await w.findAll('button.option').find((b) => b.text() === first)!.trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="feedback"]').text()).toBe('✅ Correct')
+    await click(w, 'Next')
+    const second = target()
+    expect(second).not.toBe(first)
+    await w.findAll('button.option').find((b) => b.text() !== second)!.trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="feedback"]').text()).toBe(`The answer is "${second}"`)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(postAnswer).not.toHaveBeenCalled()
+    expect(updateMeaning).not.toHaveBeenCalled()
+    expect(wordsState.words).toEqual(before)
   })
 })

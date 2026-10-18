@@ -47,6 +47,11 @@ describe('practiceMeanings', () => {
     expect(got.map((m) => [m.progress.wrongCount, m.progress.correctCount])).toEqual([[5, 1], [5, 3], [2, 0]])
   })
 
+  it('most-missed breaks equal counts by id', () => {
+    const words = many(3, 1, () => ({ progress: progress({ wrongCount: 2, correctCount: 1 }) })).reverse()
+    expect(practiceMeanings(words, 'most-missed').map((m) => m.id)).toEqual([100, 200, 300])
+  })
+
   it('recent is ordered by createdAt desc and capped at 20 of 25', () => {
     const words = many(25, 1, (_m, i) => ({ createdAt: `2026-10-${String(i + 1).padStart(2, '0')}T00:00:00Z` }))
     const got = practiceMeanings(words, 'recent')

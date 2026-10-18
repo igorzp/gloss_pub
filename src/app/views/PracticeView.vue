@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { buildPracticeQueue } from '../practice/queue'
+import { buildPracticeQueue, practiceMeanings } from '../practice/queue'
 import type { PracticeMode, PracticeScope } from '../practice/queue'
 import { meaningNote } from '../session/queue'
 import type { SessionCard } from '../session/queue'
-import { wordsState } from '../store/words'
+import { loadWords, wordsState } from '../store/words'
 import FlashCard from '../components/cards/FlashCard.vue'
 import ChooseCard from '../components/cards/ChooseCard.vue'
 import WriteCard from '../components/cards/WriteCard.vue'
@@ -71,7 +71,6 @@ const initial = readChoice()
 const scope = ref<PracticeScope>(initial.scope)
 const mode = ref<PracticeMode>(initial.mode)
 const phase = ref<'setup' | 'cards' | 'end'>('setup')
-const empty = ref(false)
 const queue = ref<SessionCard[]>([])
 const index = ref(0)
 const feedback = ref<Feedback | null>(null)
@@ -79,7 +78,6 @@ const tally = reactive({ correct: 0, wrong: 0, almost: 0 })
 let requeued = new Set<number>()
 
 watch([scope, mode], ([s, m]) => {
-  empty.value = false
   saveChoice({ scope: s, mode: m })
 })
 
@@ -97,12 +95,18 @@ const tallyText = computed(
     `✅ ${tally.correct} correct · ❌ ${tally.wrong} wrong` + (tally.almost > 0 ? ` · 🟡 ${tally.almost} almost` : ''),
 )
 
+const empty = computed(
+  () => wordsState.status === 'ready' && practiceMeanings(wordsState.words, scope.value).length === 0,
+)
+
+function retryWords() {
+  loadWords().catch(() => {})
+}
+
 function start() {
+  if (wordsState.status !== 'ready') return
   const q = buildPracticeQueue(wordsState.words, scope.value, mode.value, rng)
-  if (q.length === 0) {
-    empty.value = true
-    return
-  }
+  if (q.length === 0) return
   queue.value = q
   index.value = 0
   feedback.value = null
@@ -151,7 +155,6 @@ function onAnswer(payload: ChoosePayload | WritePayload) {
 }
 
 function again() {
-  empty.value = false
   phase.value = 'setup'
 }
 
@@ -188,8 +191,15 @@ watch(
           @click="mode = m.value"
         >{{ m.label }}</button>
       </div>
-      <p v-if="empty" role="status" class="muted">Nothing to practise in this scope yet.</p>
-      <button type="button" class="primary" @click="start">Start practice</button>
+      <p v-if="wordsState.status === 'idle' || wordsState.status === 'loading'" class="muted">Loading…</p>
+      <template v-else-if="wordsState.status === 'error'">
+        <p role="alert" class="error">Couldn't load your words.</p>
+        <button type="button" @click="retryWords">Retry</button>
+      </template>
+      <template v-else>
+        <p v-if="empty" role="status" class="muted">Nothing to practise in this scope yet.</p>
+        <button type="button" class="primary" @click="start">Start practice</button>
+      </template>
     </template>
     <template v-else-if="phase === 'cards' && card && current">
       <p class="progress">card {{ index + 1 }} of {{ queue.length }} · practice</p>
@@ -246,6 +256,7 @@ watch(
 .segmented button[aria-pressed='true'] { background: #1a1a1a; color: #fff; }
 .progress { color: #666; margin: 0 0 0.75rem; }
 .muted { color: #666; }
+.error { color: #b00020; }
 .tally { font-size: 1.125rem; }
 .primary { width: 100%; min-height: 44px; margin-top: 0.5rem; }
 </style>
