@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#3a2e26"/>
+  <!-- left bracket "[" with serif-style tapered arms -->
+  <path fill="#f3e9da" d="M120 112 H214 L218 136 H156 V376 H218 L214 400 H120 Z"/>
+  <!-- right bracket "]" -->
+  <path fill="#f3e9da" d="M392 112 H298 L294 136 H356 V376 H294 L298 400 H392 Z"/>
+  <circle cx="256" cy="256" r="32" fill="#e07a4f"/>
+</svg>
