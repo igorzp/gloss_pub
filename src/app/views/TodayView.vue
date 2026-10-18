@@ -35,7 +35,8 @@ const state = computed<'start' | 'resume' | 'done' | null>(() => {
 const remaining = computed(() => (counts.value ? counts.value.reviews + counts.value.learning : 0))
 const progress = computed(() => {
   const items = today.value?.items
-  if (!items) return null
+  // No plan yet, or an empty one: a bar would only read "0 of 0 done".
+  if (!items || items.length === 0) return null
   return { done: items.filter((i) => i.answered).length, total: items.length }
 })
 
@@ -116,7 +117,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
         :aria-valuemax="progress.total"
         :aria-label="`${progress.done} of ${progress.total} done`"
       >
-        <div class="fill" :style="{ width: progress.total ? `${(progress.done / progress.total) * 100}%` : '100%' }"></div>
+        <div class="fill" :style="{ width: `${(progress.done / progress.total) * 100}%` }"></div>
       </div>
       <BusyButton v-if="state === 'start'" class="btn-primary action" :busy="starting" busy-label="Starting…" @click="start">Start</BusyButton>
       <button v-else-if="state === 'resume'" type="button" class="btn-primary action" @click="router.push('/session')">

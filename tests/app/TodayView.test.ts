@@ -161,6 +161,13 @@ describe('TodayView', () => {
     expect(bar.attributes('aria-valuenow')).toBe(bar.attributes('aria-valuemax'))
   })
 
+  it('hides the bar for a finished day with an empty plan', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ items: [], completed: true }))
+    const { w } = await mountView()
+    expect(w.text()).toContain('Done for today')
+    expect(w.find('[role="progressbar"]').exists()).toBe(false)
+  })
+
   it('Start tapped three times calls startToday once and shows Starting…', async () => {
     vi.mocked(getToday).mockResolvedValue(today({ preview: { reviews: 1, learning: 1 } }))
     let release!: (t: TodayResponse) => void
