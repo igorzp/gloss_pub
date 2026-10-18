@@ -1,0 +1,166 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import PracticeView from '../../src/app/views/PracticeView.vue'
+import { wordsState } from '../../src/app/store/words'
+import { updateMeaning } from '../../src/app/wordsApi'
+import { postAnswer } from '../../src/app/sessionApi'
+import type { Stage } from '../../src/shared/types'
+import { meaning, progress, word } from './fixtures'
+
+vi.mock('../../src/app/sessionApi')
+vi.mock('../../src/app/wordsApi')
+enableAutoUnmount(afterEach)
+
+const spec: Array<[string, Stage]> = [['reluctant', 'known'], ['eager', 'learning'], ['brave', 'learning'], ['table', 'new']]
+const words = spec.map(([t, stage], i) =>
+  word(i + 1, t, [
+    meaning({ id: (i + 1) * 10, wordId: i + 1, description: `meaning of ${t}`, progress: progress({ stage, level: stage === 'learning' ? 1 : null }) }),
+  ]),
+)
+
+async function mountView() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div>today</div>' } },
+      { path: '/practice', component: PracticeView },
+    ],
+  })
+  await router.push('/practice')
+  await router.isReady()
+  const w = mount(PracticeView, { props: { rng: () => 0 }, global: { plugins: [router] } })
+  await flushPromises()
+  return { w, router }
+}
+
+type W = ReturnType<typeof mount>
+const button = (w: W, label: string) => w.findAll('button').find((b) => b.text() === label)
+async function click(w: W, label: string) {
+  await button(w, label)!.trigger('click')
+  await flushPromises()
+}
+async function write(w: W, value: string) {
+  await w.get('input[aria-label="Your answer"]').setValue(value)
+  await w.get('form').trigger('submit')
+  await flushPromises()
+}
+
+let fetchSpy: ReturnType<typeof vi.spyOn>
+beforeEach(() => {
+  window.sessionStorage.clear()
+  fetchSpy = vi.spyOn(globalThis, 'fetch')
+  vi.mocked(postAnswer).mockReset()
+  vi.mocked(updateMeaning).mockReset()
+  wordsState.words = structuredClone(words)
+  wordsState.status = 'ready'
+  wordsState.error = null
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('PracticeView', () => {
+  it('runs a Known + Write round locally, repeating a wrong card once, then shows the tally', async () => {
+    const before = JSON.parse(JSON.stringify(wordsState.words)) as typeof wordsState.words
+    const { w, router } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
+    expect(w.text()).toContain('meaning of reluctant')
+    expect(w.text()).toContain('card 1 of 1')
+
+    await write(w, 'zzzz')
+    expect(w.text()).toContain('The answer is "reluctant"')
+    expect(w.text()).not.toContain('hint used')
+    await click(w, 'Next')
+    expect(w.text()).toContain('card 2 of 2')
+    expect(w.text()).toContain('meaning of reluctant')
+
+    await write(w, 'zzzz')
+    await click(w, 'Next')
+    expect(w.find('input[aria-label="Your answer"]').exists()).toBe(false)
+    expect(w.text()).toContain('✅ 0 correct · ❌ 2 wrong')
+    expect(w.text()).not.toContain('almost')
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(postAnswer).not.toHaveBeenCalled()
+    expect(updateMeaning).not.toHaveBeenCalled()
+    expect(wordsState.words).toEqual(before)
+
+    await click(w, 'Done')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('counts correct and almost answers in the tally', async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    await write(w, 'reluctnt')
+    expect(w.text()).toContain('Almost')
+    await click(w, 'Next')
+    expect(w.text()).toContain('✅ 0 correct · ❌ 0 wrong · 🟡 1 almost')
+  })
+
+  it('shows the empty-scope copy for a scope with no meanings', async () => {
+    const { w } = await mountView()
+    await click(w, 'Review')
+    await click(w, 'Start practice')
+    expect(w.text()).toContain('Nothing to practise in this scope yet.')
+    expect(button(w, 'Start practice')).toBeDefined()
+  })
+
+  it('Practice again returns to setup with the same scope and mode selected', async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Flashcards')
+    await click(w, 'Start practice')
+    await click(w, 'Show word')
+    await click(w, 'Knew it')
+    expect(w.text()).toContain('✅ 1 correct · ❌ 0 wrong')
+    await click(w, 'Practice again')
+    expect(button(w, 'Start practice')).toBeDefined()
+    expect(button(w, 'Known')!.attributes('aria-pressed')).toBe('true')
+    expect(button(w, 'All')!.attributes('aria-pressed')).toBe('false')
+    expect(button(w, 'Flashcards')!.attributes('aria-pressed')).toBe('true')
+    expect(button(w, 'Write')!.attributes('aria-pressed')).toBe('false')
+  })
+
+  it("counts Didn't as wrong and repeats the flashcard once", async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Flashcards')
+    await click(w, 'Start practice')
+    await click(w, 'Show word')
+    await click(w, "Didn't")
+    expect(w.text()).toContain('card 2 of 2')
+    await click(w, 'Show word')
+    await click(w, 'Knew it')
+    expect(w.text()).toContain('✅ 1 correct · ❌ 1 wrong')
+  })
+
+  it('remembers the selection in sessionStorage', async () => {
+    const first = await mountView()
+    await click(first.w, 'Learning')
+    await click(first.w, 'Choose')
+    first.w.unmount()
+    const { w } = await mountView()
+    expect(button(w, 'Learning')!.attributes('aria-pressed')).toBe('true')
+    expect(button(w, 'Choose')!.attributes('aria-pressed')).toBe('true')
+  })
+
+  it('skips to the next card when the current word is removed from the store', async () => {
+    const { w } = await mountView()
+    await click(w, 'Learning')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    const shown = w.text().includes('meaning of eager') ? 'eager' : 'brave'
+    const other = shown === 'eager' ? 'brave' : 'eager'
+    wordsState.words = wordsState.words.filter((x) => x.text !== shown)
+    await flushPromises()
+    expect(w.text()).toContain(`meaning of ${other}`)
+    expect(w.text()).toContain('card 2 of 2')
+  })
+})

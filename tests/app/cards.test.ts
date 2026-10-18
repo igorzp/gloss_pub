@@ -69,10 +69,10 @@ describe('FlashCard', () => {
     expect(w.find('[aria-label="Pronounce"]').exists()).toBe(true)
     const knew = w.findAll('button').find((b) => b.text() === 'Knew it')!
     await knew.trigger('click')
-    expect(w.emitted('done')).toHaveLength(1)
+    expect(w.emitted('done')).toEqual([[{ knew: true }]])
     const didnt = w.findAll('button').find((b) => b.text() === "Didn't")!
     await didnt.trigger('click')
-    expect(w.emitted('done')).toHaveLength(2)
+    expect(w.emitted('done')).toEqual([[{ knew: true }], [{ knew: false }]])
   })
 })
 

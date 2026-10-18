@@ -5,3 +5,4 @@ export const LEVEL_TARGET = 2
 export const ALMOST_MIN_LENGTH = 4
 export const BLANK = '______'
 export const CHOOSE_OPTION_COUNT = 4
+export const PRACTICE_SIZE = 20

@@ -5,7 +5,7 @@ import CardPrompt from './CardPrompt.vue'
 import SpeakButton from './SpeakButton.vue'
 
 defineProps<{ meaning: Meaning; word: Word; words: Word[] }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: [{ knew: boolean }] }>()
 const flipped = ref(false)
 </script>
 
@@ -16,8 +16,8 @@ const flipped = ref(false)
     <template v-else>
       <p class="answer"><strong>{{ word.text }}</strong> <SpeakButton :text="word.text" /></p>
       <div class="row">
-        <button type="button" @click="emit('done')">Knew it</button>
-        <button type="button" @click="emit('done')">Didn't</button>
+        <button type="button" @click="emit('done', { knew: true })">Knew it</button>
+        <button type="button" @click="emit('done', { knew: false })">Didn't</button>
       </div>
     </template>
   </div>
