@@ -115,11 +115,15 @@ async function settle() {
   }
 }
 
-async function advance() {
+function resetCard() {
   feedback.value = null
   pendingInput = null
   anotherWord.value = false
   attempt.value = 0
+}
+
+async function advance() {
+  resetCard()
   index.value++
   await settle()
 }
@@ -202,7 +206,9 @@ function retry() {
 watch(
   () => phase.value === 'cards' && !!card.value && !current.value,
   (vanished) => {
-    if (vanished) void settle()
+    if (!vanished) return
+    resetCard()
+    void settle()
   },
 )
 

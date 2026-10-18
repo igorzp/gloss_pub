@@ -331,6 +331,38 @@ describe('SessionView final review', () => {
       expect(w.text()).toContain('meaning of eager')
     })
 
+    it('clears feedback when the answered card vanishes, leaving the next card answerable', async () => {
+      vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+      vi.mocked(postAnswer).mockResolvedValue(answer('correct'))
+      const { w } = await mountView()
+      await write(w, 'reluctant')
+      expect(w.find('[data-testid="feedback"]').exists()).toBe(true)
+      wordsState.words = words.slice(1)
+      await flushPromises()
+      expect(w.text()).toContain('meaning of eager')
+      expect(w.find('[data-testid="feedback"]').exists()).toBe(false)
+      await write(w, 'eager')
+      expect(w.find('[data-testid="feedback"]').exists()).toBe(true)
+    })
+
+    it('ignores a late answer for a vanished card', async () => {
+      vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
+      const d = deferred<AnswerResponse>()
+      vi.mocked(postAnswer).mockReturnValueOnce(d.promise)
+      const { w } = await mountView()
+      await write(w, 'reluctant')
+      wordsState.words = words.slice(1)
+      await flushPromises()
+      expect(w.find('[data-testid="feedback"]').exists()).toBe(false)
+      d.resolve(answer('wrong'))
+      await flushPromises()
+      expect(w.find('[data-testid="feedback"]').exists()).toBe(false)
+      vi.mocked(postAnswer).mockResolvedValue(answer('correct'))
+      await write(w, 'eager')
+      expect(w.get('[data-testid="feedback"]').text()).toBe('✅ Correct')
+      expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+    })
+
     it('ends with the summary when the last card vanishes', async () => {
       vi.mocked(getToday).mockResolvedValue(today([item(1)]))
       const { w } = await mountView()
