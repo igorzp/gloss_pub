@@ -74,6 +74,17 @@ describe('WordsView', () => {
     expect(w.text()).toContain('money place')
   })
 
+  it('shows first-studied and graduated dates on a meaning', async () => {
+    wordsState.words = [
+      word(1, 'bank', [
+        meaning({ id: 11, wordId: 1, progress: progress({ stage: 'known', firstStudiedDate: '2026-10-10', graduatedDate: '2026-10-14' }) }),
+      ]),
+    ]
+    const w = await mountView('/words?open=1')
+    expect(w.text()).toContain('First studied Oct 10')
+    expect(w.text()).toContain('Graduated Oct 14')
+  })
+
   it('shows Learn next only on new meanings and upserts the result', async () => {
     const w = await mountView('/words?open=1')
     expect(button(w, 'Learn next')).toHaveLength(1)

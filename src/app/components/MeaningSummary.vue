@@ -10,6 +10,10 @@ defineEmits<{ (e: 'delete'): void; (e: 'learn-next'): void }>()
 
 const segments = computed(() => splitDescription(props.meaning.description))
 const p = computed(() => props.meaning.progress)
+const firstStudied = computed(() =>
+  p.value.firstStudiedDate ? formatDate(p.value.firstStudiedDate, localDate()) : null,
+)
+const graduated = computed(() => (p.value.graduatedDate ? formatDate(p.value.graduatedDate, localDate()) : null))
 const nextReview = computed(() =>
   (p.value.stage === 'review' || p.value.stage === 'known') && p.value.dueDate
     ? formatDate(p.value.dueDate, localDate())
@@ -30,6 +34,8 @@ const nextReview = computed(() =>
       <span class="badge">{{ stageBadge(p) }}</span>
       <span>✓ {{ p.correctCount }} · ✗ {{ p.wrongCount }}</span>
     </p>
+    <p v-if="firstStudied" class="meta">First studied {{ firstStudied }}</p>
+    <p v-if="graduated" class="meta">Graduated {{ graduated }}</p>
     <p v-if="nextReview" class="meta">Next review: {{ nextReview }}</p>
     <div class="actions">
       <span v-if="p.stage === 'new' && p.learnNextAt" class="tag">Next up</span>
