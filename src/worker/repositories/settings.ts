@@ -10,4 +10,10 @@ export class SettingsRepository {
     if (!row) throw new Error('settings row is missing')
     return { dailyLearning: row.daily_learning, queueSize: row.queue_size }
   }
+
+  updateStmt(s: Settings): D1PreparedStatement {
+    return this.db
+      .prepare('UPDATE settings SET daily_learning = ?, queue_size = ? WHERE id = 1')
+      .bind(s.dailyLearning, s.queueSize)
+  }
 }

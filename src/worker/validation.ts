@@ -23,6 +23,11 @@ export const addMeaningsSchema = z.object({
   meanings: z.array(meaningInputSchema).min(1).max(20),
 })
 
+export const settingsSchema = z.object({
+  dailyLearning: z.number().int().min(1).max(50),
+  queueSize: z.number().int().min(1).max(100),
+})
+
 const answerBase = {
   id: z.uuid(),
   date: z.string().refine(isLocalDate, 'must be a YYYY-MM-DD date'),

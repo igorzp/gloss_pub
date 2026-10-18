@@ -198,7 +198,7 @@ describe('AnswerRepository', () => {
       answers.insertStmt({ ...base, id: '5', localDate: '2026-10-16', meaningId: a, result: 'wrong', transition: 'back-to-learning' }),
     ])
     const s = await answers.summaryForDate(date)
-    expect(s.counts).toEqual({ correct: 2, wrong: 1, almost: 1 })
+    expect(s.counts).toEqual({ correct: 2, hinted: 0, wrong: 1, almost: 1 })
     expect(s.transitions).toEqual([{ meaningId: a, wordText: 'Bank', transition: 'graduated' }])
   })
 
@@ -216,6 +216,6 @@ describe('AnswerRepository', () => {
     const w = await addWord('Bank', 'bank', [mi('a')])
     await db.batch([answers.insertStmt({ ...base, id: '1', meaningId: w.meanings[0]!.id, result: 'correct', transition: 'graduated' })])
     await db.batch([words.deleteStmt(w.id)])
-    expect(await answers.summaryForDate(date)).toEqual({ counts: { correct: 0, wrong: 0, almost: 0 }, transitions: [] })
+    expect(await answers.summaryForDate(date)).toEqual({ counts: { correct: 0, hinted: 0, wrong: 0, almost: 0 }, transitions: [] })
   })
 })

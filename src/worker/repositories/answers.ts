@@ -62,11 +62,15 @@ export class AnswerRepository {
   }
 
   async summaryForDate(date: LocalDate): Promise<{
-    counts: { correct: number; wrong: number; almost: number }
+    counts: { correct: number; hinted: number; wrong: number; almost: number }
     transitions: Array<{ meaningId: number; wordText: string; transition: Exclude<Transition, null> }>
   }> {
     const [countRows, transitionRows] = await this.db.batch([
-      this.db.prepare('SELECT result, COUNT(*) AS n FROM answers WHERE local_date = ? GROUP BY result').bind(date),
+      this.db
+        .prepare(
+          `SELECT result, used_hint, COUNT(*) AS n FROM answers WHERE local_date = ? GROUP BY result, used_hint`,
+        )
+        .bind(date),
       this.db
         .prepare(
           `SELECT a.meaning_id, w.text, a.transition FROM answers a
@@ -75,8 +79,11 @@ export class AnswerRepository {
         )
         .bind(date),
     ])
-    const counts = { correct: 0, wrong: 0, almost: 0 }
-    for (const r of countRows!.results as Array<{ result: AnswerResult; n: number }>) counts[r.result] = r.n
+    const counts = { correct: 0, hinted: 0, wrong: 0, almost: 0 }
+    for (const r of countRows!.results as Array<{ result: AnswerResult; used_hint: number; n: number }>) {
+      if (r.result === 'correct' && r.used_hint === 1) counts.hinted += r.n
+      else counts[r.result] += r.n
+    }
     const transitions = (transitionRows!.results as Array<{ meaning_id: number; text: string; transition: string }>).map(
       (r) => ({ meaningId: r.meaning_id, wordText: r.text, transition: r.transition as Exclude<Transition, null> }),
     )

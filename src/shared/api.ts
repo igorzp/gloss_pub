@@ -10,6 +10,7 @@ export interface MeaningInput {
 }
 export interface WordInput { text: string; meanings: MeaningInput[] }
 export interface BootstrapResponse { words: Word[]; settings: Settings }
+export interface SettingsResponse { settings: Settings }
 export interface WordResponse { word: Word }
 export interface DeleteWordResponse { deletedWordId: number }
 export interface DeleteMeaningResponse { word: Word | null; deletedWordId: number | null }
@@ -31,7 +32,7 @@ export interface AnswerInput { id: string; date: LocalDate; meaningId: number; m
 export interface AnswerResponse { result: AnswerResult; counted: boolean; transition: Transition; meaning: Meaning; planComplete: boolean }
 export interface SummaryResponse {
   date: LocalDate
-  counts: { correct: number; wrong: number; almost: number }
+  counts: { correct: number; hinted: number; wrong: number; almost: number }
   transitions: Array<{ meaningId: number; wordText: string; transition: Exclude<Transition, null> }>
   streak: number
 }

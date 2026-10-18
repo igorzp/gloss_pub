@@ -8,8 +8,8 @@ import type { AnswerResult, LocalDate, Meaning } from '../../shared/types'
 import type { AnswerRepository, StoredAnswer } from '../repositories/answers'
 import type { MeaningRepository } from '../repositories/meanings'
 import type { PlanRepository } from '../repositories/plans'
-import type { SettingsRepository } from '../repositories/settings'
 import type { WordRepository } from '../repositories/words'
+import type { SettingsService } from './settings'
 import type { Result } from './words'
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
@@ -25,7 +25,7 @@ export class SessionService {
   private readonly meanings: MeaningRepository
   private readonly plans: PlanRepository
   private readonly answers: AnswerRepository
-  private readonly settings: SettingsRepository
+  private readonly settings: SettingsService
   private readonly now: () => string
 
   constructor(deps: {
@@ -34,7 +34,7 @@ export class SessionService {
     meanings: MeaningRepository
     plans: PlanRepository
     answers: AnswerRepository
-    settings: SettingsRepository
+    settings: SettingsService
     now: () => string
   }) {
     this.db = deps.db

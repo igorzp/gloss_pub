@@ -8,6 +8,7 @@ import type { Env } from './env'
 import { bootstrapRoutes } from './routes/bootstrap'
 import { meaningRoutes } from './routes/meanings'
 import { sessionRoutes } from './routes/session'
+import { settingsRoutes } from './routes/settings'
 import { wordRoutes } from './routes/words'
 
 const remoteJwks = new Map<string, JWTVerifyGetKey>()
@@ -82,6 +83,7 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } =
   app.route('/api', wordRoutes(now))
   app.route('/api', meaningRoutes(now))
   app.route('/api', sessionRoutes(now))
+  app.route('/api', settingsRoutes(now))
 
   app.onError((err, c) => {
     console.error(err)

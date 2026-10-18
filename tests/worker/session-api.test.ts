@@ -320,9 +320,9 @@ describe('session api', () => {
     const tomorrow = { ...headers, 'X-Local-Date': '2026-10-18' }
     const r = await call('GET', '/api/today/summary?date=2026-10-17', undefined, tomorrow)
     expect(r.status).toBe(200)
-    expect(r.body).toMatchObject({ date: '2026-10-17', counts: { correct: 1, wrong: 1, almost: 0 }, streak: 1 })
+    expect(r.body).toMatchObject({ date: '2026-10-17', counts: { correct: 1, hinted: 0, wrong: 1, almost: 0 }, streak: 1 })
     const dflt = await call('GET', '/api/today/summary', undefined, tomorrow)
-    expect(dflt.body).toMatchObject({ date: '2026-10-18', counts: { correct: 0, wrong: 0, almost: 0 } })
+    expect(dflt.body).toMatchObject({ date: '2026-10-18', counts: { correct: 0, hinted: 0, wrong: 0, almost: 0 } })
     for (const bad of ['2026-10-16', '2026-10-19', 'nope']) {
       const b = await call('GET', `/api/today/summary?date=${bad}`, undefined, tomorrow)
       expect(b.status).toBe(400)
@@ -347,9 +347,19 @@ describe('session api', () => {
     expect(r.status).toBe(200)
     expect(r.body).toEqual({
       date: '2026-10-17',
-      counts: { correct: 1, wrong: 1, almost: 0 },
+      counts: { correct: 1, hinted: 0, wrong: 1, almost: 0 },
       transitions: [{ meaningId: apple.meanings[0].id, wordText: 'Apple', transition: 'graduated' }],
       streak: 1,
     })
+  })
+
+  it('summary reports hinted-correct answers separately', async () => {
+    const { call, seed } = await setup()
+    const [apple, table] = await seed('Apple', 'Table')
+    await call('POST', '/api/today/start')
+    await call('POST', '/api/answers', write(apple.meanings[0].id, 'apple', { usedHint: true }))
+    await call('POST', '/api/answers', write(table.meanings[0].id, 'table'))
+    const r = await call('GET', '/api/today/summary')
+    expect(r.body.counts).toEqual({ correct: 1, hinted: 1, wrong: 0, almost: 0 })
   })
 })

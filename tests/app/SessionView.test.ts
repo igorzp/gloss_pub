@@ -32,7 +32,7 @@ function answer(result: AnswerResult, over: Partial<AnswerResponse> = {}): Answe
 }
 const summary: SummaryResponse = {
   date: '2026-10-17',
-  counts: { correct: 1, wrong: 0, almost: 0 },
+  counts: { correct: 1, hinted: 0, wrong: 0, almost: 0 },
   transitions: [{ meaningId: 10, wordText: 'reluctant', transition: 'graduated' }],
   streak: 3,
 }

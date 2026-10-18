@@ -14,8 +14,12 @@ const TRANSITION_COPY = {
 } as const
 
 const countsLine = computed(() => {
-  const { correct, wrong, almost } = props.summary.counts
-  return `✅ ${correct} correct · ❌ ${wrong} wrong` + (almost > 0 ? ` · 🟡 ${almost} almost` : '')
+  const { correct, hinted, wrong, almost } = props.summary.counts
+  return (
+    `✅ ${correct} correct · ❌ ${wrong} wrong` +
+    (almost > 0 ? ` · 🟡 ${almost} almost` : '') +
+    (hinted > 0 ? ` · 💡 ${hinted} with hint` : '')
+  )
 })
 </script>
 
