@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import BusyButton from '../../src/app/components/ui/BusyButton.vue'
 import Skeleton from '../../src/app/components/ui/Skeleton.vue'
+import flipSource from '../../src/app/components/ui/FlipCard.vue?raw'
+import PillGroup from '../../src/app/components/ui/PillGroup.vue'
+import NumberStepper from '../../src/app/components/ui/NumberStepper.vue'
+import FlipCard from '../../src/app/components/ui/FlipCard.vue'
 
 describe('BusyButton', () => {
   it('shows the idle label and is enabled', () => {
@@ -60,5 +64,77 @@ describe('Skeleton', () => {
 
   it('stops pulsing under reduced motion', () => {
     expect(skeletonSource).toContain('prefers-reduced-motion: reduce')
+  })
+})
+
+describe('PillGroup', () => {
+  it('marks the selected pill pressed and emits on click', async () => {
+    const w = mount(PillGroup, {
+      props: { modelValue: 'a', ariaLabel: 'Pick', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+    })
+    expect(w.attributes('role')).toBe('group')
+    expect(w.attributes('aria-label')).toBe('Pick')
+    const pills = w.findAll('button')
+    expect(pills.map((p) => p.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    expect(pills[0].attributes('type')).toBe('button')
+    await pills[1].trigger('click')
+    expect(w.emitted('update:modelValue')).toEqual([['b']])
+  })
+})
+
+describe('NumberStepper', () => {
+  const make = (modelValue: string) => mount(NumberStepper, { props: { modelValue, min: 1, max: 5, name: 'dailyLearning', label: 'new words' } })
+
+  it('+ and − step and clamp', async () => {
+    const w = make('3')
+    await w.find('button[aria-label="Increase new words"]').trigger('click')
+    expect(w.emitted('update:modelValue')![0]).toEqual(['4'])
+    await w.find('button[aria-label="Decrease new words"]').trigger('click')
+    expect(w.emitted('update:modelValue')![1]).toEqual(['2'])
+
+    expect(make('5').find('button[aria-label="Increase new words"]').attributes('disabled')).toBeDefined()
+    expect(make('1').find('button[aria-label="Decrease new words"]').attributes('disabled')).toBeDefined()
+
+    const blank = make('abc')
+    await blank.find('button[aria-label="Increase new words"]').trigger('click')
+    expect(blank.emitted('update:modelValue')![0]).toEqual(['1'])
+  })
+
+  it('emits typed input as a string', async () => {
+    const w = make('3')
+    await w.find('input').setValue('4')
+    expect(w.emitted('update:modelValue')![0]).toEqual(['4'])
+  })
+
+  it('keeps the input name for forms', () => {
+    const w = make('3')
+    const input = w.find('input[name="dailyLearning"]')
+    expect(input.exists()).toBe(true)
+    expect(input.attributes('type')).toBe('number')
+    expect(input.attributes('inputmode')).toBe('numeric')
+    expect(w.find('label').text()).toBe('new words')
+  })
+})
+
+describe('FlipCard', () => {
+  const slots = { front: '<p class="f">front</p>', back: '<p class="b">back</p>' }
+
+  it('renders only the front until flipped', () => {
+    const w = mount(FlipCard, { props: { flipped: false }, slots })
+    expect(w.find('.f').exists()).toBe(true)
+    expect(w.find('.b').exists()).toBe(false)
+    expect(w.find('.f').element.closest('[inert]')).toBeNull()
+  })
+
+  it('makes the front inert when flipped and shows the back', () => {
+    const w = mount(FlipCard, { props: { flipped: true }, slots })
+    expect(w.find('.b').exists()).toBe(true)
+    const front = w.find('.f').element.closest('[inert]')!
+    expect(front).not.toBeNull()
+    expect(front.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('has a reduced-motion override', () => {
+    expect(flipSource).toContain('prefers-reduced-motion: reduce')
   })
 })
