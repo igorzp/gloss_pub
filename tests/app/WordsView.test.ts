@@ -51,10 +51,10 @@ afterEach(() => {
 describe('WordsView', () => {
   it('renders words alphabetically and filters by search', async () => {
     const w = await mountView()
-    const names = w.findAll('[data-testid="word-toggle"]').map((e) => e.text())
+    const names = w.findAll('[data-testid="word-toggle"] .word').map((e) => e.text())
     expect(names).toEqual(['apple', 'bank'])
     await w.find('input[type="search"]').setValue('riv')
-    expect(w.findAll('[data-testid="word-toggle"]').map((e) => e.text())).toEqual(['bank'])
+    expect(w.findAll('[data-testid="word-toggle"] .word').map((e) => e.text())).toEqual(['bank'])
   })
 
   it('expands a word to show meanings, badges and next review', async () => {
@@ -199,6 +199,60 @@ describe('WordsView', () => {
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toContain('Network error')
     expect(wordsState.words).toEqual([apple, bank])
+  })
+
+  it('typing an unknown word offers + Add that links with the trimmed text', async () => {
+    const w = await mountView()
+    expect(w.find('.add-card').text()).toContain('+ New word')
+    await w.find('input[type="search"]').setValue('  serendipity ')
+    const card = w.find('.add-card')
+    expect(card.text()).toContain('+ Add “serendipity”')
+    expect(card.text()).toContain('Not in your list yet')
+    expect(card.attributes('href')).toContain('text=serendipity')
+    expect(card.attributes('href')).not.toContain('%20')
+    expect(w.text()).toContain('No matches.')
+  })
+
+  it('no Add card for an exact match', async () => {
+    const w = await mountView()
+    await w.find('input[type="search"]').setValue('Bank ')
+    expect(w.find('.add-card').exists()).toBe(false)
+    expect(w.findAll('[data-testid="word-toggle"]')).toHaveLength(1)
+  })
+
+  it('shows Deleting… on the word being deleted', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    let release!: (v: { deletedWordId: number }) => void
+    vi.mocked(deleteWord).mockReturnValue(new Promise((r) => (release = r)))
+    const w = await mountView('/words?open=1')
+    await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'word')!.trigger('click')
+    expect(button(w, 'Deleting…')).toHaveLength(1)
+    expect(button(w, 'Deleting…')[0].attributes('data-scope')).toBe('word')
+    expect(button(w, 'Delete')).toHaveLength(2)
+    release({ deletedWordId: 1 })
+    await flushPromises()
+    expect(button(w, 'Deleting…')).toHaveLength(0)
+  })
+
+  it('shows Adding… on the Learn next being sent, once for repeated taps', async () => {
+    let release!: (v: { word: typeof bank }) => void
+    vi.mocked(learnNext).mockReturnValue(new Promise((r) => (release = r)))
+    const w = await mountView('/words?open=1')
+    await button(w, 'Learn next')[0].trigger('click')
+    expect(button(w, 'Adding…')).toHaveLength(1)
+    await button(w, 'Adding…')[0].trigger('click')
+    expect(learnNext).toHaveBeenCalledTimes(1)
+    release({ word: bank })
+    await flushPromises()
+  })
+
+  it('shows a coloured stage chip per meaning on the card', async () => {
+    const w = await mountView()
+    const chips = w.findAll('li')[1].findAll('.chip')
+    expect(chips.map((c) => c.text())).toEqual(['New', 'Review · Oct 20'])
+    expect(chips[1].classes()).toContain('tone-review')
+    expect(w.findAll('li')[1].text()).toContain('2 meanings')
+    expect(w.findAll('li')[0].text()).toContain('apple')
   })
 
   it('shows the empty state, loading state and retry', async () => {

@@ -20,3 +20,12 @@ export function formatDate(d: LocalDate, today: LocalDate): string {
   const base = `${MONTHS[m - 1]} ${day}`
   return d.slice(0, 4) === today.slice(0, 4) ? base : `${base}, ${y}`
 }
+
+export function stageTone(p: Progress): 'new' | 'learning' | 'review' | 'known' {
+  return p.stage
+}
+
+/** The chip text for a meaning: the badge, plus the due date for review meanings that have one. */
+export function stageChip(p: Progress, today: LocalDate): string {
+  return p.stage === 'review' && p.dueDate ? `${stageBadge(p)} · ${formatDate(p.dueDate, today)}` : stageBadge(p)
+}
