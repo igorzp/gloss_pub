@@ -26,11 +26,10 @@ describe('CardFeedback', () => {
     expect(p.get('[data-testid="feedback"]').text()).toBe('✅ Correct')
   })
 
-  it('renders the word, the note and the slot', () => {
-    const c = mount(CardFeedback, { props: { ...base, note: 'reluctant: 1 of 2 meanings' }, slots: { default: '<button>Next</button>' } })
+  it('renders the word and the note', () => {
+    const c = mount(CardFeedback, { props: { ...base, note: 'reluctant: 1 of 2 meanings' } })
     expect(c.get('strong').text()).toBe('reluctant')
     expect(c.text()).toContain('reluctant: 1 of 2 meanings')
-    expect(c.get('button').text()).toBe('Next')
   })
 
   it('renders the progress line when given', () => {

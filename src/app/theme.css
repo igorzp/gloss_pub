@@ -187,6 +187,27 @@ textarea {
 .studying .page {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
+/* Study screens fill the screen; .card-actions (Next and friends) sits at its bottom, above the
+   home indicator, and stays there when the card is taller than the screen. It must not be inside
+   the flipping card: a transformed ancestor would confine it. */
+.study {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+}
+.card-actions {
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  background: var(--paper);
+  /* Paper over the strip below the bar, so scrolled content does not show under the home indicator. */
+  box-shadow: 0 calc(16px + env(safe-area-inset-bottom)) 0 var(--paper);
+}
 .screen-title {
   margin: 8px 0 16px;
   font-family: var(--serif);

@@ -29,7 +29,6 @@ const text = computed(() => {
     <p class="word"><strong>{{ word.text }}</strong> <SpeakButton :text="word.text" /></p>
     <p v-if="note" class="note">{{ note }}</p>
     <p v-if="progress" class="progress-line" data-testid="progress-line">{{ progress }}</p>
-    <div class="card-actions"><slot /></div>
   </div>
 </template>
 
@@ -45,13 +44,4 @@ const text = computed(() => {
 .result.correct { color: var(--result-correct-fg); }
 .result.almost { color: var(--result-almost-fg); }
 .result.wrong { color: var(--result-wrong-fg); }
-.card-actions {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 0 env(safe-area-inset-bottom);
-}
-.card-actions:empty { display: none; }
 </style>

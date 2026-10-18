@@ -205,7 +205,7 @@ watch(
         <button v-if="!empty" type="button" class="btn-primary start" @click="start">Start practice</button>
       </template>
     </template>
-    <template v-else-if="phase === 'cards' && card && current">
+    <div v-else-if="phase === 'cards' && card && current" class="study">
       <StudyHeader class="header" :index="index" :total="queue.length" :label="STEP_LABELS[card.step]" @close="phase = 'setup'" />
       <FlipCard class="practice-card" :flipped="!!feedback">
         <template #front>
@@ -244,12 +244,14 @@ watch(
             :word="current.word"
             :note="note"
             :show-hint-note="false"
-          >
-            <button type="button" class="btn-primary" @click="advance">Next</button>
-          </CardFeedback>
+          />
         </template>
       </FlipCard>
-    </template>
+      <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
+      <div v-if="feedback" class="card-actions">
+        <button type="button" class="btn-primary" @click="advance">Next</button>
+      </div>
+    </div>
     <template v-else-if="phase === 'end'">
       <h1 class="screen-title">Practice done</h1>
       <div class="card end-card">

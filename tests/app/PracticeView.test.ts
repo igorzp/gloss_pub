@@ -130,6 +130,17 @@ describe('PracticeView', () => {
     expect(w.text()).toContain('✅ 0 correct · ❌ 0 wrong · 🟡 1 almost')
   })
 
+  it('pins Next in a bottom bar outside the flipping card', async () => {
+    const { w } = await mountView()
+    await click(w, 'Known')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    await write(w, 'zzzz')
+    const bar = w.get('.card-actions')
+    expect(bar.element.closest('.flip')).toBeNull()
+    expect(bar.get('button').text()).toBe('Next')
+  })
+
   it('shows the empty-scope copy for a scope with no meanings', async () => {
     const { w } = await mountView()
     await click(w, 'Review')

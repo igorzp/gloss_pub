@@ -430,6 +430,22 @@ describe('SessionView Paper', () => {
     expect(next().attributes('disabled')).toBeUndefined()
   })
 
+  it('pins Next in a bottom bar outside the flipping card, under the slow line', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockReturnValue(new Promise<AnswerResponse>(() => {}))
+    const { w } = await mountView()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await write(w, 'reluctant')
+    vi.advanceTimersByTime(1000)
+    await flushPromises()
+    const bar = w.get('.card-actions')
+    expect(bar.element.closest('.flip')).toBeNull()
+    const [line, next] = Array.from(bar.element.children)
+    expect(line.textContent).toBe('Saving your answer…')
+    expect(next.tagName).toBe('BUTTON')
+    expect(w.find('.flip .back button.btn-primary').exists()).toBe(false)
+  })
+
   it('never shows the slow line for an ungraded practice card', async () => {
     vi.mocked(getToday).mockResolvedValue(today([item(1)]))
     vi.mocked(postAnswer).mockResolvedValue(answer('wrong'))
