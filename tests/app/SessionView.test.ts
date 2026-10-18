@@ -5,6 +5,7 @@ import SessionView from '../../src/app/views/SessionView.vue'
 import { wordsState } from '../../src/app/store/words'
 import { wordsApi } from '../../src/app/wordsApi'
 import { ApiError } from '../../src/app/api'
+import { chrome } from '../../src/app/chrome'
 import { getSummary, getToday, postAnswer, startToday } from '../../src/app/sessionApi'
 import type { AnswerResponse, SummaryResponse, TodayItem, TodayResponse } from '../../src/shared/api'
 import type { AnswerResult } from '../../src/shared/types'
@@ -65,6 +66,9 @@ async function write(w: W, value: string) {
   await w.get('form').trigger('submit')
   await flushPromises()
 }
+/** The study header's position text, e.g. "1 of 2". */
+const position = (w: W) => w.get('.study-header .count').text()
+const modeLabel = (w: W) => w.get('.study-header .label').text()
 async function next(w: W) {
   await button(w, 'Next')!.trigger('click')
   await flushPromises()
@@ -96,11 +100,11 @@ describe('SessionView', () => {
     const d = deferred<AnswerResponse>()
     vi.mocked(postAnswer).mockReturnValue(d.promise)
     const { w } = await mountView()
-    expect(w.text()).toContain('card 1 of 2')
+    expect(position(w)).toBe('1 of 2')
     await button(w, 'Show word')!.trigger('click')
     await button(w, 'Knew it')!.trigger('click')
     await flushPromises()
-    expect(w.text()).toContain('card 2 of 2')
+    expect(position(w)).toBe('2 of 2')
     const option = w.findAll('button.option').find((b) => b.text() === 'reluctant')!
     await option.trigger('click')
     await flushPromises()
@@ -120,7 +124,7 @@ describe('SessionView', () => {
     vi.mocked(startToday).mockResolvedValue(today([item(1)]))
     const { w } = await mountView()
     expect(startToday).toHaveBeenCalledTimes(1)
-    expect(w.text()).toContain('card 1 of 1')
+    expect(position(w)).toBe('1 of 1')
     expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
   })
 
@@ -130,9 +134,10 @@ describe('SessionView', () => {
     const { w } = await mountView()
     await write(w, 'zzzz')
     expect(w.text()).toContain('The answer is "reluctant"')
-    expect(w.text()).toContain('card 1 of 2')
+    expect(position(w)).toBe('1 of 2')
     await next(w)
-    expect(w.text()).toContain('card 2 of 2')
+    expect(position(w)).toBe('2 of 2')
+    expect(modeLabel(w)).toBe('Write · practice')
     await write(w, 'zzzz')
     expect(w.text()).toContain('The answer is "reluctant"')
     expect(postAnswer).toHaveBeenCalledTimes(1)
@@ -170,7 +175,7 @@ describe('SessionView', () => {
     vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 404, { error: 'not_found' }))
     const { w } = await mountView()
     await write(w, 'reluctant')
-    expect(w.text()).toContain('card 2 of 2')
+    expect(position(w)).toBe('2 of 2')
     expect(w.text()).toContain('meaning of eager')
   })
 
@@ -193,7 +198,7 @@ describe('SessionView', () => {
   it('resumes at the first unanswered item', async () => {
     vi.mocked(getToday).mockResolvedValue(today([item(1, { answered: true }), item(2)]))
     const { w } = await mountView()
-    expect(w.text()).toContain('card 1 of 1')
+    expect(position(w)).toBe('1 of 1')
     expect(w.text()).toContain('meaning of eager')
     expect(w.text()).not.toContain('meaning of reluctant')
   })
@@ -205,7 +210,7 @@ describe('SessionView edge cases', () => {
     vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 409, { error: 'already_answered' }))
     const { w } = await mountView()
     await write(w, 'reluctant')
-    expect(w.text()).toContain('card 2 of 2')
+    expect(position(w)).toBe('2 of 2')
   })
 
   it('shows the summary for an empty session', async () => {
@@ -225,7 +230,7 @@ describe('SessionView fix round 1', () => {
     const { w } = await mountView()
     await write(w, 'reluctant')
     expect(w.text()).toContain("That's another word from your list. Which one is it?")
-    expect(w.text()).toContain('card 1 of 2')
+    expect(position(w)).toBe('1 of 2')
     expect(button(w, 'Next')).toBeUndefined()
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
     const input = w.get('input[aria-label="Your answer"]')
@@ -242,7 +247,7 @@ describe('SessionView fix round 1', () => {
     vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('http', 409, { error: 'something_else' }))
     const { w } = await mountView()
     await write(w, 'reluctant')
-    expect(w.text()).toContain('card 1 of 2')
+    expect(position(w)).toBe('1 of 2')
     expect(w.text()).toContain("Couldn't save")
     expect(button(w, 'Retry')).toBeDefined()
   })
@@ -258,7 +263,7 @@ describe('SessionView fix round 1', () => {
     await flushPromises()
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
     expect(getToday).toHaveBeenCalledTimes(1)
-    expect(w.text()).toContain('card 1 of 1')
+    expect(position(w)).toBe('1 of 1')
   })
 
   it('shows an out-of-date message on a 400 with a way back to Today', async () => {
@@ -300,7 +305,7 @@ describe('SessionView final review', () => {
     vi.mocked(getToday).mockResolvedValue(today([item(6)]))
     const { w } = await mountView()
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
-    expect(w.text()).toContain('card 1 of 1')
+    expect(position(w)).toBe('1 of 1')
     expect(w.text()).toContain('meaning of late')
     expect(getSummary).not.toHaveBeenCalled()
   })
@@ -391,5 +396,164 @@ describe('SessionView final review', () => {
       await flushPromises()
       expect(router.currentRoute.value.path).toBe('/')
     })
+  })
+})
+
+describe('SessionView Paper', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows "Saving your answer…" only after 1 s of pending', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await write(w, 'reluctant')
+    const next = () => w.get('.card-actions button.btn-primary')
+    vi.advanceTimersByTime(999)
+    await flushPromises()
+    expect(w.text()).not.toContain('Saving your answer…')
+    expect(next().text()).toBe('Next')
+    expect(next().attributes('disabled')).toBeDefined()
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(w.get('p[role="status"]').text()).toBe('Saving your answer…')
+    expect(next().text()).toBe('Saving…')
+    expect(next().attributes('disabled')).toBeDefined()
+    expect(next().attributes('aria-busy')).toBe('true')
+    d.resolve(answer('correct'))
+    await flushPromises()
+    expect(w.text()).not.toContain('Saving your answer…')
+    expect(next().text()).toBe('Next')
+    expect(next().attributes('disabled')).toBeUndefined()
+  })
+
+  it('never shows the slow line for an ungraded practice card', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('wrong'))
+    const { w } = await mountView()
+    await write(w, 'zzzz')
+    await next(w)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await write(w, 'zzzz')
+    vi.advanceTimersByTime(2000)
+    await flushPromises()
+    expect(w.text()).not.toContain('Saving your answer…')
+    expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows the progress line after the save is acked', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.find('[data-testid="progress-line"]').exists()).toBe(false)
+    d.resolve(
+      answer('correct', {
+        counted: true,
+        meaning: { ...m1, progress: progress({ stage: 'learning', level: 1, levelCorrect: 1 }) },
+      }),
+    )
+    await flushPromises()
+    expect(w.get('[data-testid="progress-line"]').text()).toBe('Level 1 · 1 more correct to level 2')
+  })
+
+  it('timeout then Retry reuses the id', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('network')).mockReturnValueOnce(d.promise)
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    expect(w.text()).toContain("Couldn't save — check your connection")
+    expect(button(w, 'Next')!.attributes('disabled')).toBeDefined()
+    await button(w, 'Retry')!.trigger('click')
+    await flushPromises()
+    expect(postAnswer).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(postAnswer).mock.calls[1][0].id).toBe(vi.mocked(postAnswer).mock.calls[0][0].id)
+    expect(button(w, 'Next')!.attributes('disabled')).toBeDefined()
+    d.resolve(answer('correct'))
+    await flushPromises()
+    expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('swaps the words Retry for the skeleton while the words load', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    wordsState.status = 'error'
+    wordsState.error = new ApiError('network')
+    const d = deferred<Awaited<ReturnType<typeof wordsApi.getBootstrap>>>()
+    vi.mocked(wordsApi.getBootstrap).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    const retry = button(w, 'Retry')!
+    await retry.trigger('click')
+    await retry.trigger('click')
+    await flushPromises()
+    expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
+    expect(button(w, 'Retry')).toBeUndefined()
+    expect(w.find('.skeleton').exists()).toBe(true)
+    d.resolve({ words, settings: { dailyLearning: 5, queueSize: 3 } })
+    await flushPromises()
+    expect(position(w)).toBe('1 of 1')
+  })
+
+  it('a double tap on the answer Retry sends one request', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockRejectedValueOnce(new ApiError('network')).mockReturnValueOnce(d.promise)
+    const { w } = await mountView()
+    await write(w, 'reluctant')
+    const retry = button(w, 'Retry')!
+    await retry.trigger('click')
+    await retry.trigger('click')
+    await flushPromises()
+    expect(postAnswer).toHaveBeenCalledTimes(2)
+    d.resolve(answer('correct'))
+    await flushPromises()
+    expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows a skeleton while loading', async () => {
+    vi.mocked(getToday).mockReturnValue(new Promise(() => {}))
+    const { w } = await mountView()
+    expect(w.get('[role="status"]').text()).toBe('Loading…')
+    expect(w.find('.skeleton').exists()).toBe(true)
+  })
+
+  it('labels the mode in the header', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { kind: 'intro', mode: 'choose' })]))
+    const { w } = await mountView()
+    expect(modeLabel(w)).toBe('Flashcard')
+    await button(w, 'Show word')!.trigger('click')
+    await button(w, 'Knew it')!.trigger('click')
+    await flushPromises()
+    expect(modeLabel(w)).toBe('Choose')
+  })
+
+  it('flips the card to the feedback when answered', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct'))
+    const { w } = await mountView()
+    expect(w.find('.session-card .inner.flipped').exists()).toBe(false)
+    await write(w, 'reluctant')
+    expect(w.find('.session-card .inner.flipped').exists()).toBe(true)
+    expect(w.find('.session-card .back [data-testid="feedback"]').exists()).toBe(true)
+  })
+
+  it('hides the tab bar while answering and restores it on leave', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const { w } = await mountView()
+    expect(chrome.studying).toBe(true)
+    w.unmount()
+    expect(chrome.studying).toBe(false)
+  })
+
+  it('Close returns to Today', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const { w, router } = await mountView()
+    await w.get('button[aria-label="Close"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
   })
 })

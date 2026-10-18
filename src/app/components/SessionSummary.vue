@@ -24,19 +24,26 @@ const countsLine = computed(() => {
 </script>
 
 <template>
-  <section class="summary">
-    <h2>Session complete</h2>
+  <section class="summary card">
+    <h2 class="title">Session complete</h2>
     <p class="counts">{{ countsLine }}</p>
     <ul v-if="summary.transitions.length" class="transitions">
-      <li v-for="t in summary.transitions" :key="t.meaningId">{{ t.wordText }} {{ TRANSITION_COPY[t.transition] }}</li>
+      <li v-for="t in summary.transitions" :key="t.meaningId">
+        <span class="word">{{ t.wordText }}</span> {{ TRANSITION_COPY[t.transition] }}
+      </li>
     </ul>
     <p v-if="summary.streak > 0" class="streak">🔥 {{ summary.streak }}-day streak</p>
-    <button type="button" class="primary" @click="emit('done')">Done</button>
+    <button type="button" class="btn-primary done" @click="emit('done')">Done</button>
   </section>
 </template>
 
 <style scoped>
-.counts { font-size: 1.125rem; }
-.transitions { padding-left: 1.25rem; }
-.primary { width: 100%; min-height: 44px; }
+.summary { padding: 20px 16px 16px; }
+.title { margin: 0 0 12px; font-family: var(--serif); font-size: 26px; font-weight: 600; color: var(--ink); }
+.counts { margin: 0 0 12px; font-size: 1.125rem; color: var(--ink); }
+.transitions { margin: 0 0 12px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.transitions li { padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+.word { font-family: var(--serif); color: var(--ink); }
+.streak { margin: 0 0 16px; color: var(--accent-text); font-weight: 600; }
+.done { width: 100%; }
 </style>
