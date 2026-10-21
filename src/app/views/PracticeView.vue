@@ -25,18 +25,18 @@ const rng = () => (props.rng ?? Math.random)()
 type ChoosePayload = { mode: 'choose'; usedHint: boolean; local: AnswerResult }
 type WritePayload = { mode: 'write'; usedHint: boolean; local: CheckResult }
 
-const scopes: Array<{ value: PracticeScope; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'learning', label: 'Learning' },
-  { value: 'review', label: 'Review' },
-  { value: 'known', label: 'Known' },
-  { value: 'most-missed', label: 'Most missed' },
-  { value: 'recent', label: 'Recently added' },
+const scopes: Array<{ value: PracticeScope; label: string; hint: string }> = [
+  { value: 'all', label: 'All', hint: 'Every word in your list' },
+  { value: 'learning', label: 'Learning', hint: "Words you're still learning in Today" },
+  { value: 'review', label: 'Review', hint: 'Learned words coming back at growing gaps' },
+  { value: 'known', label: 'Known', hint: 'Words you know well' },
+  { value: 'most-missed', label: 'Most missed', hint: 'The words you got wrong most often' },
+  { value: 'recent', label: 'Recently added', hint: 'The words you added last' },
 ]
-const modes: Array<{ value: PracticeMode; label: string }> = [
-  { value: 'flashcard', label: 'Flashcards' },
-  { value: 'choose', label: 'Choose' },
-  { value: 'write', label: 'Write' },
+const modes: Array<{ value: PracticeMode; label: string; hint: string }> = [
+  { value: 'flashcard', label: 'Flashcards', hint: 'See the explanation, recall the word' },
+  { value: 'choose', label: 'Choose', hint: 'Pick the word from a few options' },
+  { value: 'write', label: 'Write', hint: 'Type the word yourself' },
 ]
 
 const STEP_LABELS = { flashcard: 'Flashcard', choose: 'Choose', write: 'Write' } as const
@@ -106,9 +106,14 @@ const tallyText = computed(
     `✅ ${tally.correct} correct · ❌ ${tally.wrong} wrong` + (tally.almost > 0 ? ` · 🟡 ${tally.almost} almost` : ''),
 )
 
-const empty = computed(
-  () => wordsState.status === 'ready' && practiceMeanings(wordsState.words, scope.value).length === 0,
-)
+const scopeCount = computed(() => practiceMeanings(wordsState.words, scope.value).length)
+const empty = computed(() => wordsState.status === 'ready' && scopeCount.value === 0)
+const scopeHint = computed(() => {
+  const hint = scopes.find((s) => s.value === scope.value)!.hint
+  if (wordsState.status !== 'ready') return hint
+  return `${hint} · ${empty.value ? 'No words here yet' : `${scopeCount.value} to practise`}`
+})
+const modeHint = computed(() => modes.find((m) => m.value === mode.value)!.hint)
 
 /** A Retry's request is running: its button shows "Retrying…" and ignores taps. */
 const retrying = ref(false)
@@ -198,15 +203,22 @@ watch(
   <main class="page">
     <template v-if="phase === 'setup'">
       <h1 class="screen-title">Practice</h1>
-      <PillGroup v-model="scope" class="setup-group" :options="scopes" ariaLabel="Scope" />
-      <PillGroup v-model="mode" class="setup-group" :options="modes" ariaLabel="Mode" />
+      <section class="setup-group">
+        <h2 class="setup-label">Which words</h2>
+        <PillGroup v-model="scope" :options="scopes" ariaLabel="Which words" />
+        <p class="setup-hint muted" role="status" data-test="scope-hint">{{ scopeHint }}</p>
+      </section>
+      <section class="setup-group">
+        <h2 class="setup-label">How</h2>
+        <PillGroup v-model="mode" :options="modes" ariaLabel="How" />
+        <p class="setup-hint muted" data-test="mode-hint">{{ modeHint }}</p>
+      </section>
       <Skeleton v-if="wordsState.status === 'idle' || wordsState.status === 'loading'" :lines="2" />
       <template v-else-if="wordsState.status === 'error'">
         <p role="alert" class="error">Couldn't load your words.</p>
         <BusyButton :busy="retrying" busy-label="Retrying…" @click="retryWords">Retry</BusyButton>
       </template>
       <template v-else>
-        <p v-if="empty" role="status" class="muted">Nothing to practise in this scope yet.</p>
         <button v-if="!empty" type="button" class="btn-primary start" @click="start">Start practice</button>
       </template>
     </template>
@@ -276,7 +288,9 @@ watch(
 <style scoped>
 .nudge { margin: 0; text-align: center; font-size: 14px; }
 .header { margin: -8px -16px 16px; }
-.setup-group { margin-bottom: 20px; }
+.setup-group { margin-bottom: 24px; }
+.setup-label { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.setup-hint { margin: 8px 0 0; font-size: 14px; }
 .start { width: 100%; }
 .end-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .tally { margin: 0; font-size: 20px; text-align: center; color: var(--ink); }

@@ -152,10 +152,22 @@ describe('PracticeView', () => {
     expect(bar.findAll('button').map((b) => b.text())).toEqual(['Knew it', "Didn't"])
   })
 
+  it('labels the two rows and explains the current scope and mode', async () => {
+    const { w } = await mountView()
+    expect(w.text()).toContain('Which words')
+    expect(w.text()).toContain('How')
+    await click(w, 'Learning')
+    await click(w, 'Choose')
+    expect(w.get('[data-test="scope-hint"]').text()).toBe("Words you're still learning in Today · 2 to practise")
+    expect(w.get('[data-test="mode-hint"]').text()).toBe('Pick the word from a few options')
+    await click(w, 'Write')
+    expect(w.get('[data-test="mode-hint"]').text()).toBe('Type the word yourself')
+  })
+
   it('shows the empty-scope copy for a scope with no meanings', async () => {
     const { w } = await mountView()
     await click(w, 'Review')
-    expect(w.text()).toContain('Nothing to practise in this scope yet.')
+    expect(w.text()).toContain('No words here yet')
     expect(button(w, 'Start practice')).toBeUndefined()
   })
 
@@ -216,7 +228,7 @@ describe('PracticeView', () => {
     wordsState.status = 'loading'
     const { w } = await mountView()
     expect(w.text()).toContain('Loading…')
-    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+    expect(w.text()).not.toContain('No words here yet')
     expect(button(w, 'Start practice')).toBeUndefined()
     wordsState.words = structuredClone(words)
     wordsState.status = 'ready'
@@ -233,7 +245,7 @@ describe('PracticeView', () => {
     vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3 } })
     const { w } = await mountView()
     expect(w.text()).toContain("Couldn't load your words.")
-    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+    expect(w.text()).not.toContain('No words here yet')
     expect(button(w, 'Start practice')).toBeUndefined()
     await click(w, 'Retry')
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
@@ -243,11 +255,11 @@ describe('PracticeView', () => {
   it('recomputes the empty-scope copy when words change', async () => {
     const { w } = await mountView()
     await click(w, 'Review')
-    expect(w.text()).toContain('Nothing to practise in this scope yet.')
+    expect(w.text()).toContain('No words here yet')
     const [first, ...rest] = wordsState.words
     wordsState.words = [{ ...first, meanings: first.meanings.map((m) => ({ ...m, progress: { ...m.progress, stage: 'review' as const } })) }, ...rest]
     await flushPromises()
-    expect(w.text()).not.toContain('Nothing to practise in this scope yet.')
+    expect(w.text()).not.toContain('No words here yet')
   })
 
   it('runs a Choose round locally: correct, then wrong', async () => {
