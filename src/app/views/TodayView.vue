@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../api'
 import { getToday, startToday } from '../sessionApi'
 import BusyButton from '../components/ui/BusyButton.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
+import RandomWord from '../components/RandomWord.vue'
+import { wordsState } from '../store/words'
 import type { TodayResponse } from '../../shared/api'
+
+const props = defineProps<{ rng?: () => number }>()
+const rng = () => (props.rng ?? Math.random)()
 
 const router = useRouter()
 const today = ref<TodayResponse | null>(null)
@@ -39,6 +44,18 @@ const progress = computed(() => {
   // No plan yet, or an empty one: a bar would only read "0 of 0 done".
   if (!items || items.length === 0) return null
   return { done: items.filter((i) => i.answered).length, total: items.length }
+})
+
+/** A word already met (not new), picked once per visit; a word deleted meanwhile is re-picked. */
+const pickedId = ref<number | null>(null)
+const metMeanings = computed(() =>
+  wordsState.words.flatMap((w) => w.meanings.filter((m) => m.progress.stage !== 'new').map((m) => ({ word: w, meaning: m }))),
+)
+const randomWord = computed(() => metMeanings.value.find((p) => p.meaning.id === pickedId.value) ?? null)
+watchEffect(() => {
+  if (wordsState.status !== 'ready' || randomWord.value) return
+  const pool = metMeanings.value
+  pickedId.value = pool.length ? pool[Math.floor(rng() * pool.length)].meaning.id : null
 })
 
 function messageFor(e: unknown): string {
@@ -121,12 +138,16 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
       >
         <div class="fill" :style="{ width: `${(progress.done / progress.total) * 100}%` }"></div>
       </div>
+      <p v-if="progress" class="answered muted" data-test="answered">
+        {{ state === 'done' ? `${progress.done} answered today` : `${progress.done} of ${progress.total} done` }}
+      </p>
       <BusyButton v-if="state === 'start'" class="btn-primary action" :busy="starting" busy-label="Starting…" @click="start">Start</BusyButton>
       <button v-else-if="state === 'resume'" type="button" class="btn-primary action" @click="router.push('/session')">
         Resume ({{ unanswered.length }} left)
       </button>
       <p v-else-if="state === 'done'" class="done">Done for today 🎉</p>
     </section>
+    <RandomWord v-if="randomWord" :key="randomWord.meaning.id" :word="randomWord.word" :meaning="randomWord.meaning" />
     <template v-if="error">
       <p role="alert" class="error">{{ error }}</p>
       <BusyButton :busy="retrying" busy-label="Retrying…" @click="retry">Retry</BusyButton>
@@ -143,6 +164,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibility)
 .counts { margin: 2px 0 12px; }
 .track { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-bottom: 16px; }
 .fill { height: 100%; background: var(--accent); }
+.answered { margin: -10px 0 16px; font-size: 14px; }
 .action { width: 100%; }
 .done { margin: 0; font-size: 1.5rem; }
 </style>

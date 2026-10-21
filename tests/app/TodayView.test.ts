@@ -22,7 +22,7 @@ function item(position: number, over: Partial<TodayItem> = {}): TodayItem {
   return { position, meaningId: position * 10, wordId: position, kind: 'learning', mode: 'choose', answered: false, ...over }
 }
 
-async function mountView() {
+async function mountView(rng: () => number = () => 0) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -32,7 +32,7 @@ async function mountView() {
   })
   await router.push('/')
   await router.isReady()
-  const w = mount(TodayView, { global: { plugins: [router] } })
+  const w = mount(TodayView, { props: { rng }, global: { plugins: [router] } })
   await flushPromises()
   return { w, router }
 }
@@ -181,5 +181,76 @@ describe('TodayView', () => {
     expect(button(w, 'Starting…')).toBeDefined()
     release(today({ items: [item(1), item(2)] }))
     await flushPromises()
+  })
+  it('shows "N of M done" text while resuming', async () => {
+    const items = Array.from({ length: 12 }, (_, i) => item(i + 1, { answered: i < 4 }))
+    vi.mocked(getToday).mockResolvedValue(today({ items }))
+    const { w } = await mountView()
+    expect(w.get('[data-test="answered"]').text()).toBe('4 of 12 done')
+  })
+
+  it('shows how many were answered when done', async () => {
+    vi.mocked(getToday).mockResolvedValue(
+      today({ items: [item(1, { answered: true }), item(2, { answered: true })], completed: true }),
+    )
+    const { w } = await mountView()
+    expect(w.get('[data-test="answered"]').text()).toBe('2 answered today')
+  })
+
+  it('shows no answered line before Start or for an empty finished plan', async () => {
+    vi.mocked(getToday).mockResolvedValue(today({ preview: { reviews: 2, learning: 3 } }))
+    const { w } = await mountView()
+    expect(w.find('[data-test="answered"]').exists()).toBe(false)
+    vi.mocked(getToday).mockResolvedValue(today({ items: [], completed: true }))
+    const second = await mountView()
+    expect(second.w.find('[data-test="answered"]').exists()).toBe(false)
+  })
+
+  describe('From your list', () => {
+    beforeEach(() => vi.mocked(getToday).mockResolvedValue(today()))
+
+    it('shows a met word with its meaning hidden until tapped', async () => {
+      wordsState.words = [
+        word(1, 'fresh', [meaning({ id: 10, wordId: 1, progress: progress() })]),
+        word(2, 'eager', [meaning({ id: 20, wordId: 2, description: 'keen [жадібний]', examples: ['She was eager to go.'], progress: learning })]),
+      ]
+      const { w } = await mountView()
+      const card = w.get('[data-test="random-word"]')
+      expect(card.text()).toContain('From your list')
+      expect(card.text()).toContain('eager')
+      expect(card.text()).not.toContain('keen')
+      await card.findAll('button').find((b) => b.text() === 'Show meaning')!.trigger('click')
+      expect(card.text()).toContain('keen [жадібний]')
+      expect(card.text()).toContain('She was eager to go.')
+      expect(card.findAll('button').some((b) => b.text() === 'Show meaning')).toBe(false)
+    })
+
+    it('never picks a word that has not been introduced yet', async () => {
+      wordsState.words = [
+        word(1, 'fresh', [meaning({ id: 10, wordId: 1, progress: progress() })]),
+        word(2, 'known1', [meaning({ id: 20, wordId: 2, progress: progress({ stage: 'known' }) })]),
+      ]
+      const { w } = await mountView(() => 0.99)
+      expect(w.get('[data-test="random-word"]').text()).toContain('known1')
+      const first = await mountView(() => 0)
+      expect(first.w.get('[data-test="random-word"]').text()).toContain('known1')
+    })
+
+    it('is hidden when no word has been met yet', async () => {
+      wordsState.words = [word(1, 'fresh', [meaning({ id: 10, wordId: 1, progress: progress() })])]
+      const { w } = await mountView()
+      expect(w.find('[data-test="random-word"]').exists()).toBe(false)
+    })
+
+    it('picks once words finish loading', async () => {
+      wordsState.words = []
+      wordsState.status = 'loading'
+      const { w } = await mountView()
+      expect(w.find('[data-test="random-word"]').exists()).toBe(false)
+      wordsState.words = words
+      wordsState.status = 'ready'
+      await flushPromises()
+      expect(w.get('[data-test="random-word"]').text()).toContain('word1')
+    })
   })
 })
