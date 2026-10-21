@@ -254,6 +254,7 @@ watch(
       </FlipCard>
       <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
       <div v-if="feedback || flashShown" class="card-actions">
+        <p v-if="flashShown" class="nudge muted">Did you recall it before looking?</p>
         <div v-if="flashShown" class="pair">
           <button type="button" class="btn-primary" @click="onFlashcard({ knew: true })">Knew it</button>
           <button type="button" class="btn-ghost" @click="onFlashcard({ knew: false })">Didn't</button>
@@ -273,6 +274,7 @@ watch(
 </template>
 
 <style scoped>
+.nudge { margin: 0; text-align: center; font-size: 14px; }
 .header { margin: -8px -16px 16px; }
 .setup-group { margin-bottom: 20px; }
 .start { width: 100%; }

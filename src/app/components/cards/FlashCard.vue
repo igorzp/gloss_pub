@@ -20,6 +20,7 @@ function show() {
   <FlipCard :flipped="flipped">
     <template #front>
       <CardPrompt :meaning="meaning" :word="word" :hide-hints="false" />
+      <p class="nudge muted">Think of the word first, then check.</p>
       <button type="button" class="btn-primary full" @click="show">Show word</button>
     </template>
     <template #back>
@@ -31,7 +32,8 @@ function show() {
 </template>
 
 <style scoped>
-.full { width: 100%; margin-top: 14px; }
+.nudge { margin: 14px 0 0; text-align: center; font-size: 14px; }
+.full { width: 100%; margin-top: 10px; }
 .answer-card { padding: 16px; text-align: center; }
 .answer { margin: 8px 0; font-family: var(--serif); font-size: 30px; color: var(--ink); }
 </style>

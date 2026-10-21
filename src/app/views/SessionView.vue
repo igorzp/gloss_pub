@@ -334,6 +334,7 @@ watch(
       <p v-if="anotherWord" role="status" class="another">That's another word from your list. Which one is it?</p>
       <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
       <div v-if="feedback || flashShown" class="card-actions">
+        <p v-if="flashShown" class="nudge muted">Did you recall it before looking?</p>
         <div v-if="flashShown" class="pair">
           <button type="button" class="btn-primary" @click="advance">Knew it</button>
           <button type="button" class="btn-ghost" @click="advance">Didn't</button>
@@ -365,6 +366,7 @@ watch(
 </template>
 
 <style scoped>
+.nudge { margin: 0; text-align: center; font-size: 14px; }
 .header { margin: -8px -16px 16px; }
 .saving { margin: 0; text-align: center; font-size: 14px; }
 .card-actions .error { margin: 0; }
