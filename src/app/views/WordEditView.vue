@@ -85,9 +85,10 @@ function isConflict(e: unknown): boolean {
   return e instanceof ApiError && e.kind === 'http' && e.status === 409
 }
 
+/** After adding, return to the top of the list so the Add button is in reach for the next word. */
 async function finish(word: Word) {
   upsertWord(word)
-  await router.push(`/words?open=${word.id}`)
+  await router.push('/words')
 }
 
 async function save() {

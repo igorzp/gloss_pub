@@ -43,7 +43,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('WordEditView', () => {
-  it('creates a new word and navigates to the list', async () => {
+  it('creates a new word and returns to the top of the list', async () => {
     const created = word(5, 'reluctant')
     vi.mocked(createWord).mockResolvedValue({ word: created })
     const { w, router } = await mountView('/words/new')
@@ -55,7 +55,7 @@ describe('WordEditView', () => {
       text: 'reluctant',
       meanings: [{ partOfSpeech: null, description: 'unwilling [неохочий]', examples: [], alsoAccept: [] }],
     })
-    expect(router.currentRoute.value.fullPath).toBe('/words?open=5')
+    expect(router.currentRoute.value.fullPath).toBe('/words')
     expect(wordsState.words.some((x) => x.id === 5)).toBe(true)
   })
 
@@ -83,7 +83,7 @@ describe('WordEditView', () => {
     expect(addMeanings).toHaveBeenCalledWith(1, [
       { partOfSpeech: null, description: 'a bench', examples: [], alsoAccept: [] },
     ])
-    expect(router.currentRoute.value.fullPath).toBe('/words?open=1')
+    expect(router.currentRoute.value.fullPath).toBe('/words')
   })
 
   it('pre-fills edit mode and updates only the changed meaning', async () => {
