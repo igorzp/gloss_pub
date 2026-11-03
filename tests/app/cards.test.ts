@@ -156,16 +156,21 @@ describe('WriteCard', () => {
     expect(w.emitted('answer')).toHaveLength(1)
   })
 
-  it('reveals hints in order and marks usedHint', async () => {
+  it('grows one hint line, adds the translation and marks usedHint', async () => {
     const w = mk()
-    const hint = () => w.findAll('button').find((b) => b.text() === 'Hint')!
+    const hint = () => w.get('.hint-btn')
+    expect(hint().text()).toBe('Hint')
+    expect(w.find('.hint-word').exists()).toBe(false)
     await hint().trigger('click')
-    expect(w.text()).toContain('r')
-    expect(w.find('.hint-first').text()).toBe('r')
+    expect(w.get('.hint-word').text()).toBe('Starts with r')
+    expect(hint().text()).toBe('Hint 1/3')
     await hint().trigger('click')
-    expect(w.find('.hint-length').text()).toBe('r _ _ _ _ _ _ _ _')
+    expect(w.findAll('.hint-word')).toHaveLength(1)
+    expect(w.get('.hint-word').text()).toBe('r _ _ _ _ _ _ _ _ · 9 letters')
+    expect(hint().text()).toBe('Hint 2/3')
     await hint().trigger('click')
-    expect(w.text()).toContain('неохочий')
+    expect(w.get('.hint-translation').text()).toBe('Translation: неохочий')
+    expect(hint().text()).toBe('Hint 3/3')
     expect(hint().attributes('disabled')).toBeDefined()
     await submit(w, 'reluctant')
     expect(w.emitted('answer')![0][0]).toMatchObject({ usedHint: true })
@@ -174,9 +179,10 @@ describe('WriteCard', () => {
   it('disables Hint after two when there is no translation', async () => {
     const m = meaning({ id: 10, wordId: 1, description: 'unwilling' })
     const w = mount(WriteCard, { props: { meaning: m, word: word(1, 'reluctant', [m]), words } })
-    const hint = () => w.findAll('button').find((b) => b.text() === 'Hint')!
+    const hint = () => w.get('.hint-btn')
     await hint().trigger('click')
     await hint().trigger('click')
+    expect(hint().text()).toBe('Hint 2/2')
     expect(hint().attributes('disabled')).toBeDefined()
   })
 
@@ -199,6 +205,27 @@ describe('WriteCard', () => {
     await w.get('form').trigger('submit')
     await submit(w, '   ')
     expect(w.emitted('answer')).toBeUndefined()
+  })
+
+  it("switches the main button between I don't know and Check", async () => {
+    const w = mk()
+    const main = () => w.get('.check-btn')
+    expect(main().text()).toBe("I don't know")
+    expect(main().attributes('disabled')).toBeUndefined()
+    await w.get('input').setValue('rel')
+    expect(main().text()).toBe('Check')
+    await w.get('input').setValue('  ')
+    expect(main().text()).toBe("I don't know")
+  })
+
+  it("gives up as wrong on I don't know and locks", async () => {
+    const w = mk()
+    await w.get('.check-btn').trigger('click')
+    const e = w.emitted('answer')!
+    expect(e).toHaveLength(1)
+    expect(e[0][0]).toMatchObject({ mode: 'write', rawAnswer: '', usedHint: false, local: { kind: 'wrong', expected: 'reluctant' } })
+    expect(w.get('input').attributes('readonly')).toBeDefined()
+    expect(w.get('.check-btn').attributes('disabled')).toBeDefined()
   })
 })
 

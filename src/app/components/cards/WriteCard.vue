@@ -20,9 +20,16 @@ const locked = ref(false)
 const anotherWord = ref(false)
 
 const usedHint = computed(() => promptHint.value || shown.value > 0)
+const empty = computed(() => value.value.trim() === '')
+
+const hintWord = computed(() => {
+  const h = hints.value
+  if (shown.value === 1) return `Starts with ${h.firstLetter}`
+  return `${h.lengthPattern} · ${h.letterCount} ${h.letterCount === 1 ? 'letter' : 'letters'}`
+})
 
 function submit() {
-  if (locked.value || value.value.trim() === '') return
+  if (locked.value || empty.value) return
   const local = checkWritten(value.value, props.meaning, props.words)
   if (local.kind === 'another-word') {
     anotherWord.value = true
@@ -32,6 +39,15 @@ function submit() {
   anotherWord.value = false
   locked.value = true
   emit('answer', { mode: 'write', rawAnswer: value.value, usedHint: usedHint.value, local })
+}
+
+// Giving up is a wrong answer with nothing written; Enter on an empty field does not do it.
+function giveUp() {
+  if (locked.value) return
+  anotherWord.value = false
+  locked.value = true
+  value.value = ''
+  emit('answer', { mode: 'write', rawAnswer: '', usedHint: usedHint.value, local: checkWritten('', props.meaning, props.words) })
 }
 </script>
 
@@ -52,12 +68,14 @@ function submit() {
         aria-label="Your answer"
       />
       <p v-if="anotherWord" class="notice" role="status">That's another word from your list. Which one is it?</p>
-      <p v-if="shown >= 1" class="hint-first">{{ hints.firstLetter }}</p>
-      <p v-if="shown >= 2" class="hint-length">{{ hints.lengthPattern }}</p>
-      <p v-if="shown >= 3" class="hint-translation">{{ hints.translation }}</p>
+      <p v-if="shown >= 1" class="hint-word">{{ hintWord }}</p>
+      <p v-if="shown >= 3" class="hint-translation">Translation: {{ hints.translation }}</p>
       <div class="row">
-        <button type="button" class="btn-ghost hint-btn" :disabled="locked || shown >= maxHints" @click="shown++">Hint</button>
-        <button type="submit" class="btn-primary check-btn" :disabled="locked || value.trim() === ''">Check</button>
+        <button type="button" class="btn-ghost hint-btn" :disabled="locked || shown >= maxHints" @click="shown++">
+          {{ shown === 0 ? 'Hint' : `Hint ${shown}/${maxHints}` }}
+        </button>
+        <button v-if="empty" type="button" class="btn-primary check-btn" :disabled="locked" @click="giveUp">I don't know</button>
+        <button v-else type="submit" class="btn-primary check-btn" :disabled="locked">Check</button>
       </div>
     </form>
   </div>
@@ -67,7 +85,7 @@ function submit() {
 .write > :first-child { margin-bottom: 14px; }
 input { width: 100%; margin-bottom: 8px; font-family: var(--serif); border-color: var(--accent); }
 .notice { margin: 0 0 8px; color: var(--ink-soft); }
-.hint-first, .hint-length, .hint-translation { margin: 0 0 8px; color: var(--ink-soft); font-family: var(--serif); }
+.hint-word, .hint-translation { margin: 0 0 8px; color: var(--ink-soft); font-family: var(--serif); }
 .row { display: flex; gap: 8px; margin-top: 10px; }
 .hint-btn { flex: 1; }
 .check-btn { flex: 2; }

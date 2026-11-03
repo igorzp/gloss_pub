@@ -34,12 +34,14 @@ describe('writeHints', () => {
     expect(writeHints('reluctant', 'unwilling [неохочий]')).toEqual({
       firstLetter: 'r',
       lengthPattern: 'r _ _ _ _ _ _ _ _',
+      letterCount: 9,
       translation: 'неохочий',
     })
   })
   it('keeps spaces and has null translation without hints', () => {
     const h = writeHints('give up', 'stop')
     expect(h.lengthPattern).toBe('g _ _ _   _ _')
+    expect(h.letterCount).toBe(6)
     expect(h.translation).toBeNull()
   })
 })

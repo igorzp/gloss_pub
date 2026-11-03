@@ -32,7 +32,7 @@ export function stripHints(desc: string): string {
 export function writeHints(
   word: string,
   desc: string,
-): { firstLetter: string; lengthPattern: string; translation: string | null } {
+): { firstLetter: string; lengthPattern: string; letterCount: number; translation: string | null } {
   const chars = Array.from(word)
   const lengthPattern = chars
     .map((c, i) => (i === 0 ? c : /\p{L}/u.test(c) ? '_' : c))
@@ -41,6 +41,7 @@ export function writeHints(
   return {
     firstLetter: chars[0] ?? '',
     lengthPattern,
+    letterCount: chars.filter((c) => /\p{L}/u.test(c)).length,
     translation: hints.length ? hints.join(', ') : null,
   }
 }
