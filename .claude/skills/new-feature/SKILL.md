@@ -5,7 +5,7 @@ description: Use when the owner asks for a new feature, a behaviour change or a 
 
 # New feature
 
-Gloss v1 (M0–M5) was built with this loop. Follow it for any change bigger than a one-line fix.
+Gloss v1 followed the core of this loop: spec, a plan per milestone (M0–M5), then task-by-task execution with review. M5 also had its own design doc. The `/verify` skill and the `gloss-reviewer` agent were added after v1. Follow this loop for any change bigger than a one-line fix.
 
 ## 1. Understand before designing
 
