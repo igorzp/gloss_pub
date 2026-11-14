@@ -4,6 +4,8 @@ A single-user vocabulary web app: a Vue 3 SPA plus a Hono API on one Cloudflare 
 
 See [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [ARCHITECTURE_SPEC.md](ARCHITECTURE_SPEC.md).
 
+> **Public copy.** This is a read-only mirror of the private repo the app deploys from, with the full commit history. The Cloudflare identifiers in `wrangler.jsonc` (D1 `database_id`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) are replaced with placeholders throughout the history, and author emails use the GitHub noreply address. To run your own instance, follow *First-time Cloudflare setup* below and put in your own values.
+
 ## How this was built
 
 Gloss was built end to end with AI coding agents (Claude Code). I set the product intent, made the decisions and reviewed the work. The agents wrote the specs, the plans, the code and the tests.
