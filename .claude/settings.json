@@ -11,18 +11,22 @@
       "Bash(git show *)"
     ],
     "deny": [
-      "Bash(npx wrangler *--remote*)",
-      "Bash(wrangler *--remote*)",
-      "Bash(npx wrangler deploy*)",
-      "Bash(wrangler deploy*)",
-      "Bash(npx wrangler d1 create*)",
-      "Bash(wrangler d1 create*)",
-      "Bash(npx wrangler secret*)",
-      "Bash(wrangler secret*)",
+      "Bash(*wrangler*--remote*)",
+      "Bash(*wrangler*deploy*)",
+      "Bash(*wrangler*versions upload*)",
+      "Bash(*wrangler*rollback*)",
+      "Bash(*wrangler*delete*)",
+      "Bash(*wrangler*d1 create*)",
+      "Bash(*wrangler*d1 time-travel*)",
+      "Bash(*wrangler*secret*)",
       "Bash(git push * main)",
       "Bash(git push * main *)",
-      "Bash(git push *:main)",
-      "Bash(git push *:main *)"
+      "Bash(git push *:main*)",
+      "Bash(git push *+main*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git -C * push *)"
     ]
   }
 }

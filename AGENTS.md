@@ -39,11 +39,11 @@ Before saying work is done, run test, typecheck and build, and report the real o
 - No cloud previews. Previews are local only.
 - Work on `development`. Commit when a task is done, push only when asked, and never push to `main`. The owner merges `development` → `main` by PR, and Workers Builds deploys `main`.
 
-These limits are enforced in [.claude/settings.json](.claude/settings.json).
+[.claude/settings.json](.claude/settings.json) blocks the main forms of these commands. Anything it misses still falls under these rules.
 
 ## Workflow
 
-New features follow `/new-feature`: design doc in `docs/superpowers/specs/`, the owner approves, plan in `docs/superpowers/plans/`, wait for the owner's "proceed", execute task by task, then `/verify` and the `gloss-reviewer` agent. v1 (milestones M0–M5) was built this way. The plans are in that folder.
+New features follow `/new-feature`: design doc in `docs/superpowers/specs/`, the owner approves, plan in `docs/superpowers/plans/`, wait for the owner's "proceed", execute task by task, then `/verify` and the `gloss-reviewer` agent. v1 followed the core of this loop: spec, a plan per milestone (M0–M5, in that folder), then task-by-task execution with review. Only M5 had its own design doc. `/verify` and `gloss-reviewer` were added after v1.
 
 ## Commits
 
