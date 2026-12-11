@@ -39,12 +39,24 @@ describe('service token caller', () => {
     ['POST', '/api/words/check/x'],
     ['POST', '/api/WORDS/CHECK'],
     ['POST', '/api/words/batch/'],
+    ['OPTIONS', '/api/words/check'],
   ])('cannot %s %s', async (method, path) => {
     const call = await asCli()
-    const body = method === 'GET' || method === 'DELETE' ? undefined : { words: ['vivid'] }
+    const body = method === 'GET' || method === 'DELETE' || method === 'OPTIONS' ? undefined : { words: ['vivid'] }
     const r = await call(method, path, body)
     expect(r.status).toBe(403)
     expect(r.body).toEqual({ error: 'forbidden' })
+  })
+
+  it('cannot HEAD the check route', async () => {
+    const { privateKey, jwks } = await makeKeys()
+    const token = await sign(privateKey, { email: null, common_name: CLIENT_ID })
+    const res = await createApp({ jwks }).request(
+      'https://gloss.example.workers.dev/api/words/check',
+      { method: 'HEAD', headers: { 'Cf-Access-Jwt-Assertion': token, 'X-Local-Date': '2026-12-11' } },
+      cliEnv,
+    )
+    expect(res.status).toBe(403)
   })
 
   it('wrong client id is unauthorized', async () => {

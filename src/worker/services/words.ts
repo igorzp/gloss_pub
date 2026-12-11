@@ -60,7 +60,7 @@ export class WordService {
   }
 
   /**
-   * Adds many words in one atomic batch. Words already in the list, and repeats within the
+   * Adds many words in one atomic batch of two statements, whatever the size. Words already in the list, and repeats within the
    * request (first one wins), are skipped and reported. A concurrent add that trips the
    * unique constraint makes it re-check and retry once.
    */
@@ -82,18 +82,17 @@ export class WordService {
       if (toAdd.length === 0) return { added: [], skipped }
       const at = this.now()
       try {
-        await this.db.batch(
-          toAdd.flatMap(({ input, norm }) => [
-            this.words.insertStmt(input.text, norm, at),
-            ...input.meanings.map((m) => this.meanings.insertForWordNormStmt(norm, m, at)),
-          ]),
-        )
+        await this.db.batch([
+          this.words.insertManyStmt(toAdd.map((e) => ({ text: e.input.text, norm: e.norm })), at),
+          this.meanings.insertForNewWordsStmt(toAdd.map((e) => ({ wordNorm: e.norm, meanings: e.input.meanings })), at),
+        ])
       } catch (e) {
         if (attempt === 1 && isUniqueViolation(e)) continue
         throw e
       }
-      const added = await Promise.all(toAdd.map((e) => this.words.findByNorm(e.norm)))
-      return { added: added.filter((w): w is Word => w !== null), skipped }
+      const byNorm = await this.words.findByNorms(toAdd.map((e) => e.norm))
+      const added = toAdd.map((e) => byNorm.get(e.norm)).filter((w): w is Word => w !== undefined)
+      return { added, skipped }
     }
   }
 

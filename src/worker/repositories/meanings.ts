@@ -32,6 +32,32 @@ export class MeaningRepository {
       )
   }
 
+  /**
+   * Inserts meanings for new words in one statement, resolving each word by text_norm.
+   * Positions are 1..n per word in the given order, so the words must have no meanings yet.
+   */
+  insertForNewWordsStmt(items: Array<{ wordNorm: string; meanings: MeaningInput[] }>, createdAt: string): D1PreparedStatement {
+    const rows = items.flatMap(({ wordNorm, meanings }) =>
+      meanings.map((m, i) => ({
+        norm: wordNorm,
+        position: i + 1,
+        pos: m.partOfSpeech,
+        description: m.description,
+        examples: serializeExamples(m.examples),
+        alsoAccept: serializeAlsoAccept(m.alsoAccept),
+      })),
+    )
+    return this.db
+      .prepare(
+        `INSERT INTO meanings (${INSERT_COLUMNS})
+         SELECT w.id, json_extract(j.value, '$.position'), json_extract(j.value, '$.pos'),
+                json_extract(j.value, '$.description'), json_extract(j.value, '$.examples'),
+                json_extract(j.value, '$.alsoAccept'), ?
+         FROM json_each(?) j JOIN words w ON w.text_norm = json_extract(j.value, '$.norm')`,
+      )
+      .bind(createdAt, JSON.stringify(rows))
+  }
+
   insertForWordIdStmt(wordId: number, input: MeaningInput, createdAt: string): D1PreparedStatement {
     return this.db
       .prepare(
