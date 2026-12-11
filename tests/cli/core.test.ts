@@ -52,6 +52,10 @@ describe('parseArgs', () => {
     expect(parseArgs(['--json', 'check', 'a'])).toMatchObject({ json: true })
     expect(parseArgs(['add', '-', '--json'])).toMatchObject({ json: true })
   })
+  it('--json as an option value is kept as the value', () => {
+    const cmd = parseArgs(['add', 'foo', 'desc', '--example', '--json'])
+    expect(cmd).toEqual({ kind: 'add', source: { words: [{ text: 'foo', description: 'desc', examples: ['--json'] }] }, json: false })
+  })
   it('help forms', () => {
     for (const argv of [[], ['--help'], ['-h'], ['help']]) expect(parseArgs(argv)).toEqual({ kind: 'help' })
   })

@@ -311,6 +311,7 @@ After verifying the JWT, the Worker sorts the caller by its claims (`accessDecis
 - `CLI_TOKEN_CLIENT_ID` is a Worker **secret** the owner sets in the dashboard (Worker → Settings → Variables and Secrets). It is not in `wrangler.jsonc`, and deploys don't remove it. While it is unset or empty, every service token gets `401`.
 - If the token leaks, the worst it can do is add words and learn whether a word is in the list. It cannot read the full list, edit or delete.
 - The client secret lives only in the owner's macOS Keychain (service `gloss-cli`).
+- The owner is recognised by the `email` claim, which the One-time PIN login always sets. A login method that left out `email` would get `401` and would need this check revisited.
 
 ---
 

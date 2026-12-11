@@ -61,8 +61,19 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     deps.err('GLOSS_URL is not set, e.g. export GLOSS_URL=http://localhost:5173')
     return 2
   }
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(baseUrl)
+  } catch {
+    deps.err('GLOSS_URL is not a valid URL, e.g. https://gloss.<subdomain>.workers.dev')
+    return 2
+  }
   let creds: { id: string; secret: string } | null = null
   if (!isLocalUrl(baseUrl)) {
+    if (parsedUrl.protocol !== 'https:') {
+      deps.err('GLOSS_URL must use https for anything but localhost, so the token is never sent in clear text')
+      return 2
+    }
     const id = deps.env.GLOSS_CLIENT_ID || deps.keychain('client-id')
     const secret = deps.env.GLOSS_CLIENT_SECRET || deps.keychain('client-secret')
     if (!id || !secret) {
@@ -118,7 +129,13 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     deps.err(ACCESS_REFUSED)
     return 1
   }
-  const data = (await res.json()) as Record<string, unknown>
+  let data: Record<string, unknown>
+  try {
+    data = (await res.json()) as Record<string, unknown>
+  } catch {
+    deps.err(`unexpected response (status ${res.status})`)
+    return 1
+  }
   if (!res.ok) {
     const issues = Array.isArray(data.issues) ? data.issues.map((i) => `  ${String(i)}`) : []
     deps.err([`error: ${String(data.error ?? res.status)}`, ...issues].join('\n'))

@@ -136,6 +136,25 @@ describe('gloss run', () => {
     expect(t.err.join('\n')).toContain('could not reach')
   })
 
+  it('plain http to a remote host exits 2 before sending the secret', async () => {
+    const t = makeDeps({ env: { GLOSS_URL: 'http://gloss.example.workers.dev', GLOSS_CLIENT_ID: 'cid', GLOSS_CLIENT_SECRET: SECRET } })
+    expect(await run(['check', 'bank'], t.deps)).toBe(2)
+    expect(t.err.join('\n')).toContain('https')
+    expect(t.requests).toHaveLength(0)
+  })
+
+  it('an invalid GLOSS_URL exits 2', async () => {
+    const t = makeDeps({ env: { GLOSS_URL: 'gloss.example.dev' } })
+    expect(await run(['check', 'bank'], t.deps)).toBe(2)
+    expect(t.err.join('\n')).toContain('GLOSS_URL is not a valid URL')
+  })
+
+  it('a broken JSON body exits 1', async () => {
+    const t = makeDeps({ response: new Response('{"res', { status: 502, headers: { 'Content-Type': 'application/json' } }) })
+    expect(await run(['check', 'bank'], t.deps)).toBe(1)
+    expect(t.err.join('\n')).toContain('unexpected response (status 502)')
+  })
+
   it('missing GLOSS_URL exits 2', async () => {
     const t = makeDeps({ env: {} })
     expect(await run(['check', 'bank'], t.deps)).toBe(2)

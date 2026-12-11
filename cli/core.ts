@@ -17,6 +17,7 @@ export type Command =
 
 export class UsageError extends Error {}
 
+const VALUE_OPTIONS: readonly string[] = ['--pos', '--example', '--also', '--file']
 const PARTS_OF_SPEECH: readonly string[] = ['noun', 'verb', 'adjective', 'adverb', 'phrase', 'other']
 
 export const HELP = `gloss: check and add words in your Gloss list.
@@ -62,8 +63,10 @@ Environment:
 Exit codes: 0 success, 1 request failed, 2 usage or setup error.`
 
 export function parseArgs(argv: string[]): Command {
-  const json = argv.includes('--json')
-  const args = argv.filter((a) => a !== '--json')
+  // --json is a flag unless it is the value of an option such as --example.
+  const isFlag = (a: string, i: number) => a === '--json' && !VALUE_OPTIONS.includes(argv[i - 1] ?? '')
+  const json = argv.some(isFlag)
+  const args = argv.filter((a, i) => !isFlag(a, i))
   const [command, ...rest] = args
   if (command === undefined || command === 'help' || command === '--help' || command === '-h') return { kind: 'help' }
 
