@@ -14,6 +14,7 @@ export interface SettingsResponse { settings: Settings }
 export interface WordResponse { word: Word }
 export interface CheckWordResult { text: string; known: boolean; wordId: number | null }
 export interface CheckWordsResponse { results: CheckWordResult[] }
+export interface BatchAddResponse { added: Word[]; skipped: Array<{ text: string; existingWordId: number | null }> }
 export interface DeleteWordResponse { deletedWordId: number }
 export interface DeleteMeaningResponse { word: Word | null; deletedWordId: number | null }
 export type ApiErrorBody =

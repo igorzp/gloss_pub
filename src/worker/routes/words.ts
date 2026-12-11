@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
-import type { CheckWordsResponse, DeleteWordResponse, WordResponse } from '../../shared/api'
+import type { BatchAddResponse, CheckWordsResponse, DeleteWordResponse, WordResponse } from '../../shared/api'
 import type { LocalDate } from '../../shared/types'
 import type { Env } from '../env'
 import { errorResponse, parseId } from '../http'
 import { servicesFor } from '../services'
-import { addMeaningsSchema, checkWordsSchema, parseBody, renameSchema, wordInputSchema } from '../validation'
+import { addMeaningsSchema, batchWordsSchema, checkWordsSchema, parseBody, renameSchema, wordInputSchema } from '../validation'
 
 export function wordRoutes(now: () => string) {
   const app = new Hono<{ Bindings: Env; Variables: { localDate: LocalDate } }>()
@@ -21,6 +21,13 @@ export function wordRoutes(now: () => string) {
     if (!body.ok) return c.json({ error: 'validation', issues: body.issues }, 400)
     const results = await servicesFor(c.env, now).words.check(body.value.words)
     return c.json<CheckWordsResponse>({ results })
+  })
+
+  app.post('/words/batch', async (c) => {
+    const body = await parseBody(c, batchWordsSchema)
+    if (!body.ok) return c.json({ error: 'validation', issues: body.issues }, 400)
+    const r = await servicesFor(c.env, now).words.addMany(body.value.words)
+    return c.json<BatchAddResponse>(r, 201)
   })
 
   app.patch('/words/:id', async (c) => {

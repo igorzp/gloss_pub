@@ -1,4 +1,4 @@
-import type { CheckWordResult, DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
+import type { BatchAddResponse, CheckWordResult, DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
 import { addDays } from '../../shared/rules/dates'
 import { normalizeAnswer } from '../../shared/rules/normalize'
 import type { LocalDate, Word } from '../../shared/types'
@@ -16,6 +16,10 @@ export type ServiceError =
   | { error: 'bad_date' }
   | { error: 'bad_mode' }
 export type Result<T> = { ok: true; value: T } | ({ ok: false } & ServiceError)
+
+function isUniqueViolation(e: unknown): boolean {
+  return /UNIQUE/i.test(String(e instanceof Error ? `${e.message} ${e.cause ?? ''}` : e))
+}
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
 const notFound = { ok: false, error: 'not_found' } as const
@@ -53,6 +57,44 @@ export class WordService {
       const wordId = ids.get(norms[i]!) ?? null
       return { text, known: wordId !== null, wordId }
     })
+  }
+
+  /**
+   * Adds many words in one atomic batch. Words already in the list, and repeats within the
+   * request (first one wins), are skipped and reported. A concurrent add that trips the
+   * unique constraint makes it re-check and retry once.
+   */
+  async addMany(inputs: WordInput[]): Promise<BatchAddResponse> {
+    const seen = new Set<string>()
+    const entries = inputs.map((input) => {
+      const norm = normalizeAnswer(input.text)
+      const repeat = seen.has(norm)
+      seen.add(norm)
+      return { input, norm, repeat }
+    })
+
+    for (let attempt = 1; ; attempt++) {
+      const existing = await this.words.findIdsByNorms([...seen])
+      const toAdd = entries.filter((e) => !e.repeat && !existing.has(e.norm))
+      const skipped = entries
+        .filter((e) => e.repeat || existing.has(e.norm))
+        .map((e) => ({ text: e.input.text, existingWordId: e.repeat ? null : existing.get(e.norm)! }))
+      if (toAdd.length === 0) return { added: [], skipped }
+      const at = this.now()
+      try {
+        await this.db.batch(
+          toAdd.flatMap(({ input, norm }) => [
+            this.words.insertStmt(input.text, norm, at),
+            ...input.meanings.map((m) => this.meanings.insertForWordNormStmt(norm, m, at)),
+          ]),
+        )
+      } catch (e) {
+        if (attempt === 1 && isUniqueViolation(e)) continue
+        throw e
+      }
+      const added = await Promise.all(toAdd.map((e) => this.words.findByNorm(e.norm)))
+      return { added: added.filter((w): w is Word => w !== null), skipped }
+    }
   }
 
   async create(input: WordInput): Promise<Result<Word>> {
@@ -143,7 +185,7 @@ export class WordService {
 
   /** A unique-constraint race on text_norm surfaces as a D1 error; map it to duplicate_word. */
   private async duplicateAfterConflict(e: unknown, norm: string): Promise<Result<never> | null> {
-    if (!/UNIQUE/i.test(String(e instanceof Error ? `${e.message} ${e.cause ?? ''}` : e))) return null
+    if (!isUniqueViolation(e)) return null
     const word = await this.words.findByNorm(norm)
     return word ? { ok: false, error: 'duplicate_word', word } : null
   }
