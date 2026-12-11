@@ -26,6 +26,15 @@ export class WordRepository {
     return this.findOne('SELECT * FROM words WHERE text_norm = ?', norm)
   }
 
+  /** One query for many words: maps each normalised text that exists to its word id. */
+  async findIdsByNorms(norms: string[]): Promise<Map<string, number>> {
+    const { results } = await this.db
+      .prepare('SELECT id, text_norm FROM words WHERE text_norm IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(norms))
+      .all<Pick<WordRow, 'id' | 'text_norm'>>()
+    return new Map(results.map((r) => [r.text_norm, r.id]))
+  }
+
   insertStmt(text: string, norm: string, createdAt: string): D1PreparedStatement {
     return this.db
       .prepare('INSERT INTO words (text, text_norm, created_at) VALUES (?, ?, ?)')

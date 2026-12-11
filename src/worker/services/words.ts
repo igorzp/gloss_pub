@@ -1,4 +1,4 @@
-import type { DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
+import type { CheckWordResult, DeleteMeaningResponse, DeleteWordResponse, MeaningInput, WordInput } from '../../shared/api'
 import { addDays } from '../../shared/rules/dates'
 import { normalizeAnswer } from '../../shared/rules/normalize'
 import type { LocalDate, Word } from '../../shared/types'
@@ -43,6 +43,16 @@ export class WordService {
 
   list(): Promise<Word[]> {
     return this.words.listAll()
+  }
+
+  /** Which of these words are already in the list, matched like the duplicate check. */
+  async check(texts: string[]): Promise<CheckWordResult[]> {
+    const norms = texts.map((t) => normalizeAnswer(t))
+    const ids = await this.words.findIdsByNorms([...new Set(norms)])
+    return texts.map((text, i) => {
+      const wordId = ids.get(norms[i]!) ?? null
+      return { text, known: wordId !== null, wordId }
+    })
   }
 
   async create(input: WordInput): Promise<Result<Word>> {

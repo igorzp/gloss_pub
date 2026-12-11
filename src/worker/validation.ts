@@ -17,6 +17,8 @@ export const wordInputSchema = z.object({
   meanings: z.array(meaningInputSchema).min(1).max(20),
 })
 
+export const checkWordsSchema = z.object({ words: z.array(str(100)).min(1).max(200) })
+
 export const renameSchema = z.object({ text: str(100) })
 
 export const addMeaningsSchema = z.object({
