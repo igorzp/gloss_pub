@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose'
 import { BUILD_VERSION } from '../shared/version'
-import { verifyAccessJwt } from './access'
+import { accessDecision, verifyAccessJwt } from './access'
 import { isLocalDate } from '../shared/rules/dates'
 import type { LocalDate } from '../shared/types'
 import type { Env } from './env'
@@ -35,14 +35,18 @@ export function createApp(opts: { jwks?: JWTVerifyGetKey; now?: () => string } =
       return next()
     }
     const token = c.req.header('Cf-Access-Jwt-Assertion')
-    const ok =
-      !!token &&
-      (await verifyAccessJwt(token, {
-        jwks: opts.jwks ?? getRemoteJwks(c.env.ACCESS_TEAM_DOMAIN),
-        teamDomain: c.env.ACCESS_TEAM_DOMAIN,
-        audience: c.env.ACCESS_AUD,
-      }))
-    if (!ok) return c.json({ error: 'unauthorized' }, 401)
+    const claims = token
+      ? await verifyAccessJwt(token, {
+          jwks: opts.jwks ?? getRemoteJwks(c.env.ACCESS_TEAM_DOMAIN),
+          teamDomain: c.env.ACCESS_TEAM_DOMAIN,
+          audience: c.env.ACCESS_AUD,
+        })
+      : null
+    const decision = claims
+      ? accessDecision(claims, { method: c.req.method, path: c.req.path }, c.env.CLI_TOKEN_CLIENT_ID)
+      : 'unauthorized'
+    if (decision === 'unauthorized') return c.json({ error: 'unauthorized' }, 401)
+    if (decision === 'forbidden') return c.json({ error: 'forbidden' }, 403)
     return next()
   })
 

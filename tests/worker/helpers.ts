@@ -13,9 +13,19 @@ export async function makeKeys(): Promise<{ privateKey: CryptoKey; jwks: JWTVeri
 
 export function sign(
   privateKey: CryptoKey,
-  claims: { aud?: string; exp?: number | string | null; iss?: string } = {},
+  claims: {
+    aud?: string
+    exp?: number | string | null
+    iss?: string
+    /** `null` leaves the claim out, as in a service-token JWT. */
+    email?: string | null
+    common_name?: string
+  } = {},
 ) {
-  const jwt = new SignJWT({})
+  const payload: Record<string, string> = {}
+  if (claims.email !== null) payload.email = claims.email ?? 'owner@example.com'
+  if (claims.common_name !== undefined) payload.common_name = claims.common_name
+  const jwt = new SignJWT(payload)
     .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
     .setIssuer(claims.iss ?? `https://${TEAM_DOMAIN}`)
     .setAudience(claims.aud ?? AUD)

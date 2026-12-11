@@ -12,42 +12,42 @@ describe('verifyAccessJwt', () => {
 
   it('accepts a valid token', async () => {
     const { privateKey, jwks } = await makeKeys()
-    expect(await verifyAccessJwt(await sign(privateKey), opts(jwks))).toBe(true)
+    expect(await verifyAccessJwt(await sign(privateKey), opts(jwks))).not.toBeNull()
   })
 
   it('rejects a wrong audience', async () => {
     const { privateKey, jwks } = await makeKeys()
     const token = await sign(privateKey, { aud: 'other' })
-    expect(await verifyAccessJwt(token, opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt(token, opts(jwks))).toBeNull()
   })
 
   it('rejects an expired token', async () => {
     const { privateKey, jwks } = await makeKeys()
     const token = await sign(privateKey, { exp: Math.floor(Date.now() / 1000) - 60 })
-    expect(await verifyAccessJwt(token, opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt(token, opts(jwks))).toBeNull()
   })
 
   it('rejects a token signed by a different key', async () => {
     const { jwks } = await makeKeys()
     const other = await generateKeyPair('RS256')
     const token = await sign(other.privateKey)
-    expect(await verifyAccessJwt(token, opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt(token, opts(jwks))).toBeNull()
   })
 
   it('rejects a token without exp', async () => {
     const { privateKey, jwks } = await makeKeys()
     const token = await sign(privateKey, { exp: null })
-    expect(await verifyAccessJwt(token, opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt(token, opts(jwks))).toBeNull()
   })
 
   it('rejects a wrong issuer', async () => {
     const { privateKey, jwks } = await makeKeys()
     const token = await sign(privateKey, { iss: 'https://evil.cloudflareaccess.com' })
-    expect(await verifyAccessJwt(token, opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt(token, opts(jwks))).toBeNull()
   })
 
   it('rejects garbage', async () => {
     const { jwks } = await makeKeys()
-    expect(await verifyAccessJwt('not-a-jwt', opts(jwks))).toBe(false)
+    expect(await verifyAccessJwt('not-a-jwt', opts(jwks))).toBeNull()
   })
 })
