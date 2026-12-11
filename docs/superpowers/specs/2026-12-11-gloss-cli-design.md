@@ -56,7 +56,7 @@ Both live under `/api` and behave like the other routes: JSON in and out, `X-Loc
 | no `email`, `common_name` = `CLI_TOKEN_CLIENT_ID` | the CLI's service token | only `POST /api/words/check` and `POST /api/words/batch`; anything else is `403` |
 | anything else | unknown | `401` |
 
-- `CLI_TOKEN_CLIENT_ID` is a new non-secret var in `wrangler.jsonc`. It holds the client ID the owner hands back. While it is empty, every service token is rejected.
+- `CLI_TOKEN_CLIENT_ID` holds the service token's client ID. The owner sets it as a **Secret** in the Cloudflare dashboard (Worker → Settings → Variables and Secrets). Deploys don't remove secrets, and nothing goes in `wrangler.jsonc` or the repo. While it is unset or empty, every service token is rejected.
 - `DEV_SKIP_ACCESS` on localhost still skips all of this, so the CLI works against `npm run dev` with no token.
 - The `Sec-Fetch-Site` check stays. Node's `fetch` doesn't send that header, so the CLI passes it.
 
@@ -98,7 +98,7 @@ Configuration and secrets:
    security add-generic-password -s gloss-cli -a client-id -w '<client id>'
    security add-generic-password -s gloss-cli -a client-secret -w '<client secret>'
    ```
-4. Hand the **client ID only** back, and it goes into `CLI_TOKEN_CLIENT_ID` in `wrangler.jsonc`.
+4. Worker → Settings → Variables and Secrets → add a **Secret** `CLI_TOKEN_CLIENT_ID` with the client ID. Nothing needs to be handed back.
 5. The CLI works against prod once the Worker change is merged to `main` and deployed. Before then it can be tried against `npm run dev`.
 
 ## Tests
