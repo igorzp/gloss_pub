@@ -20,7 +20,7 @@ export default defineConfig({
           globals: true,
           environment: 'jsdom',
           css: { include: [/theme\.css/] }, // lets theme.test.ts read the raw stylesheet
-          include: ['tests/shared/**/*.test.ts', 'tests/app/**/*.test.ts'],
+          include: ['tests/shared/**/*.test.ts', 'tests/app/**/*.test.ts', 'tests/cli/**/*.test.ts'],
         },
       },
       {
