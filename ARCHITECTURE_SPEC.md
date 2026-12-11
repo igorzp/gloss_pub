@@ -260,6 +260,8 @@ All routes are under `/api`, JSON in and out, behind Access. All require `X-Loca
 | `DELETE /api/meanings/:id` | Delete a meaning (deleting the last meaning deletes the word). |
 | `POST /api/meanings/:id/learn-next` | Put a New meaning at the front of the queue. |
 | `PUT /api/settings` | Update `daily_learning`, `queue_size`. |
+| `POST /api/words/check` | `{ words: string[] }` (1–200). Returns `{ results: [{ text, known, wordId }] }` in request order, matched on `text_norm`. |
+| `POST /api/words/batch` | `{ words: WordInput[] }` (1–50). Adds the new words in one atomic `batch()`, and skips words already in the list or repeated in the request. Returns `201 { added, skipped: [{ text, existingWordId }] }` (`existingWordId` is `null` for a repeat). |
 
 There is no statistics endpoint: the Statistics screen computes per-stage counts and most-missed words client-side from the bootstrap data, and takes the streak from `GET /api/today`.
 
@@ -294,12 +296,28 @@ Mutations return the changed entities, and the client patches its in-memory copy
 - WebKit's 7-day storage cap applies to script-written storage. The Access cookie is set by the server, and Home Screen apps are treated differently, so a one-month session is expected to hold. **This is unverified and is the first thing milestone 0 tests on a real device** (risk R1).
 - When the session has expired, `fetch` calls to `/api/*` get redirected to the Access login page. The client detects a redirected or non-JSON response and reloads the page, which runs the normal Access login flow.
 
+### 8.2 Service token for the CLI
+
+The `gloss` CLI (`cli/`) reaches the deployed app with an Access **service token**. The Access application has a second policy with action **Service Auth** that includes that token. The CLI sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and Access passes a JWT to the Worker as usual.
+
+After verifying the JWT, the Worker sorts the caller by its claims (`accessDecision` in `src/worker/access.ts`):
+
+| Claims | Caller | Allowed |
+|---|---|---|
+| non-empty `email` | the owner, logged in through Access | every route |
+| no `email`, `common_name` = `CLI_TOKEN_CLIENT_ID` | the CLI | exactly `POST /api/words/check` and `POST /api/words/batch`; anything else is `403` |
+| anything else | unknown | `401` |
+
+- `CLI_TOKEN_CLIENT_ID` is a Worker **secret** the owner sets in the dashboard (Worker → Settings → Variables and Secrets). It is not in `wrangler.jsonc`, and deploys don't remove it. While it is unset or empty, every service token gets `401`.
+- If the token leaks, the worst it can do is add words and learn whether a word is in the list. It cannot read the full list, edit or delete.
+- The client secret lives only in the owner's macOS Keychain (service `gloss-cli`).
+
 ---
 
 ## 9. Data safety
 
 - **v1:** D1 Time Travel restores the database to any minute in the last 7 days (free plan). Restore runs via `wrangler d1 time-travel restore`. The procedure is documented in the README.
-- **Later (product spec §11):** data export. A scheduled `wrangler d1 export` from a GitHub Action into a private repo or artifact would be an easy follow-up, but it's out of v1.
+- **Later (product spec §12):** data export. A scheduled `wrangler d1 export` from a GitHub Action into a private repo or artifact would be an easy follow-up, but it's out of v1.
 
 ---
 

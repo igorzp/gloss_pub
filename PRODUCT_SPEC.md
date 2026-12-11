@@ -229,7 +229,18 @@ Based **only on daily-session answers**.
 
 ---
 
-## 11. Later (not in v1)
+## 11. Command-line tool
+
+A `gloss` command on the owner's laptop, for adding many words found in one article. An AI agent with a shell can run it as well.
+
+- `gloss check <words…>` says which words are already in the list. Matching ignores case and extra spaces, like the duplicate check.
+- `gloss add` adds one word from arguments, or up to 50 from JSON, each with one meaning. They start as New and join the Learning queue like words added in the app.
+- Words already in the list are skipped and reported, never changed. Adding a meaning to an existing word stays in the app.
+- It works against the deployed app through a Cloudflare Access service token that can only check and add (ARCHITECTURE_SPEC §8.2).
+
+---
+
+## 12. Later (not in v1)
 
 - Bulk import (paste a list of words).
 - Offline mode with sync when back online.

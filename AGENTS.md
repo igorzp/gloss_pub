@@ -11,6 +11,7 @@ npm test            # vitest: projects `unit` (jsdom) and `worker` (local D1)
 npm run typecheck   # vue-tsc -b
 npm run build       # vite build (SPA + Worker)
 npm run dev         # local dev server, DEV_SKIP_ACCESS on localhost only
+npm run gloss -- help   # CLI: check and add words (cli/), GLOSS_URL=http://localhost:5173 for dev
 npm run build && npx vite preview                      # local preview of the prod build
 npx wrangler d1 migrations apply gloss-prod --local    # apply migrations to the dev DB
 ```
@@ -22,8 +23,9 @@ Before saying work is done, run test, typecheck and build, and report the real o
 - `src/shared/rules/`: pure functions for every product rule (progression, plan, typo checks, dates). No I/O, no DB, no `Date.now()` without injection.
 - `src/worker/`: `routes/` → `services/` → `repositories/` → D1 (ARCHITECTURE_SPEC §7.1).
 - `src/app/`: Vue views, components, store, router.
+- `cli/`: the `gloss` command. `core.ts` is pure, and `gloss.ts` does the I/O. Runs on Node's built-in TypeScript support, so only erasable syntax and `.ts` import extensions.
 - `migrations/NNNN_name.sql`: D1 schema history.
-- `tests/shared`, `tests/app`: the `unit` project. `tests/worker`: the `worker` project, on a real local D1 with migrations loaded through `TEST_MIGRATIONS`.
+- `tests/shared`, `tests/app`, `tests/cli`: the `unit` project. `tests/worker`: the `worker` project, on a real local D1 with migrations loaded through `TEST_MIGRATIONS`.
 
 ## Rules
 
