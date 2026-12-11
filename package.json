@@ -5,7 +5,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "vue-tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gloss": "node cli/gloss.ts"
   },
   "type": "module",
   "dependencies": {
