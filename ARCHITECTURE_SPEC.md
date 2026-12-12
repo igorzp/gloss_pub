@@ -107,10 +107,12 @@ Pure functions with no I/O, imported by both the Vue app and the Worker. This is
 | `acceptedForms(word)` | The word's text plus the also-accept forms of all its meanings |
 | `blankExamples(examples, forms)` | Whole-word, case-insensitive replacement of the word and its also-accept forms, with the same apostrophe and whitespace folding as `normalizeAnswer` (§3) |
 | `splitDescription` / `translationHints` / `stripHints` / `writeHints` | `[...]` translation hints in descriptions, and the Write-mode hints (§3, §4) |
+| `promptVariants(meaning, forms)` / `pickPrompt(meaning, forms, rng)` | The prompts a Choose or Write card can show (description, a blanked example, translation hint only) and a uniform pick by kind (product spec §4 Prompt) |
+| `shuffle(items, rng)` | Fisher–Yates on a copy; used by `chooseOptions` and `buildDailyPlan` |
 | `chooseOptions(meaning, words, rng)` / `canChoose(words)` | 3 different words, same part of speech preferred, fallback to Write when there are fewer than 4 words (§4 Choose) |
 | `applyAnswer(p, {result, usedHint}, today)` → `{progress, counted, transition}` | The progression state machine below (§5) |
 | `promoteToLearning(p, today)` | New → Learning L1, `entered_learning_date = today` (§6 step 1) |
-| `buildDailyPlan(meanings, settings, today)` → `{promote, items}` | Today's ordered item list (§6) |
+| `buildDailyPlan(meanings, settings, today, rng)` → `{promote, items}` | Today's ordered item list (§6). `rng` is used only when `settings.shuffleSession` is on |
 | `parseAlsoAccept` / `parseExamples` | Splitting the stored comma-separated also-accept text and one-per-line examples |
 | Date helpers | `YYYY-MM-DD` local-date strings and day arithmetic, never `Date` objects with times |
 
@@ -199,7 +201,9 @@ daily_completions (
 settings (
   id                 INTEGER PRIMARY KEY CHECK (id = 1),
   daily_learning     INTEGER NOT NULL DEFAULT 10,  -- max Learning cards per daily session
-  queue_size         INTEGER NOT NULL DEFAULT 15   -- max meanings in Learning at once
+  queue_size         INTEGER NOT NULL DEFAULT 15,  -- max meanings in Learning at once
+  shuffle_session    INTEGER NOT NULL DEFAULT 1,   -- 0/1: shuffle the daily plan, reviews and learning mixed
+  vary_prompt        INTEGER NOT NULL DEFAULT 1    -- 0/1: Choose/Write cards show one picked prompt
 )
 ```
 
@@ -209,6 +213,7 @@ Notes:
 
 - Progress lives on the `meanings` row. Editing text never touches those columns, so editing never resets progress. Deleting cascades to `answers` and `daily_plans`.
 - Every answer is written with D1 `batch()` (insert answer, update meaning, mark plan item, maybe insert completion), so the write is atomic. The client-generated answer id makes retries safe.
+- `vary_prompt` is stored in D1 next to `shuffle_session`, although only the client reads it: both are session behaviour and should match across devices. *(my call)*
 - **Pronunciation voice is a per-device setting** stored in `localStorage`, not in D1, because the iPhone and the Mac have different voice lists. *(my call)*
 - Indexes: `meanings(stage, due_date)`, `meanings(word_id)`, `answers(meaning_id)`, `answers(local_date)`.
 
@@ -229,7 +234,7 @@ Notes:
       - **Just moved in first:** meanings that have never been studied (`first_studied_date IS NULL`) always get a place, as `kind=intro` (flashcard, then Choose). If there are more of these than places, "Learn next" meanings go first (newest `learn_next_at` first), then the oldest `entered_learning_date`.
       - **The remaining places rotate:** least recently asked first (`last_asked_date` NULL or oldest), with ties broken by `entered_learning_date`.
       - L1 → Choose, L2 → Write.
-   4. **Order:** reviews first, then learning, then an order-preserving pass that keeps two meanings of the same word from being adjacent whenever any such order exists.
+   4. **Order:** with `shuffle_session` off, reviews first, then learning. With it on, the same items shuffled together (the service passes `Math.random`; the plan is stored, so it needs no seed). Then an order-preserving pass that keeps two meanings of the same word from being adjacent whenever any such order exists.
    5. Store the plan, and set `last_asked_date = today` on every learning meaning in it.
 3. **If the built plan is empty** (nothing due, nothing in Learning), nothing is stored, and the next tap on Start tries again. So words added later in the day can be studied the same day (owner's decision).
 4. Once a non-empty plan exists, it is **fixed for the day.** Reopening the app, or switching devices, resumes at the first unanswered item. Graduations and words added after that point affect tomorrow's plan. *(my call: this keeps "each meaning asked once per session" simple and the same on both devices.)*
@@ -259,7 +264,7 @@ All routes are under `/api`, JSON in and out, behind Access. All require `X-Loca
 | `PATCH /api/meanings/:id` | Edit a meaning's text fields (progress untouched). |
 | `DELETE /api/meanings/:id` | Delete a meaning (deleting the last meaning deletes the word). |
 | `POST /api/meanings/:id/learn-next` | Put a New meaning at the front of the queue. |
-| `PUT /api/settings` | Update `daily_learning`, `queue_size`. |
+| `PUT /api/settings` | Update `daily_learning`, `queue_size`, `shuffle_session`, `vary_prompt`. All four are required; the switches are JSON booleans. |
 | `POST /api/words/check` | `{ words: string[] }` (1–200). Returns `{ results: [{ text, known, wordId }] }` in request order, matched on `text_norm`. |
 | `POST /api/words/batch` | `{ words: WordInput[] }` (1–50). Adds the new words in one atomic `batch()`, and skips words already in the list or repeated in the request. Returns `201 { added, skipped: [{ text, existingWordId }] }` (`existingWordId` is `null` for a repeat). |
 

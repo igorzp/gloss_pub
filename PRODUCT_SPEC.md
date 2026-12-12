@@ -96,10 +96,29 @@ A **"+ Add another meaning"** button adds another meaning block.
 | Mode | You see | You do |
 |---|---|---|
 | **Flashcards** | Description and examples (word blanked) | Flip to see the word, then mark **Knew it** or **Didn't** |
-| **Choose** (level 1) | Description and examples (word blanked) | Pick the word from 4 options |
-| **Write** (level 2) | Description and examples (word blanked) | Type the word |
+| **Choose** (level 1) | The card's prompt (see below) | Pick the word from 4 options |
+| **Write** (level 2) | The card's prompt (see below) | Type the word |
 
 Every card has a **🔊 button** that pronounces the word with the device's built-in voice. Choose and Write show it only after you answer, so it doesn't give the word away.
+
+### Prompt
+
+With **Vary the card prompt** on (the default), each Choose and Write card shows **one** prompt, picked at random from the ones the meaning has:
+
+| Prompt | Available when | The card shows |
+|---|---|---|
+| **Description** | always | the description and all examples, as with the setting off |
+| **Example** | the meaning has an example the word can be blanked in | that one example, word blanked |
+| **Translation** | the description has a translation hint | only the translation hint(s) |
+
+- Each prompt type has the same chance, however many examples there are.
+- An example in which the word can't be blanked (for example an irregular form not listed in **Also accept**) is never used as a prompt.
+- A correct answer counts the same with every prompt. A translation-only card counts too: the translation is the prompt, not a hint.
+- On a translation-only Write card, the translation hint isn't offered, so there are 2 hints.
+- A card asked again at the end of a session gets a new pick.
+- Flashcards always show the full card.
+
+With the setting off, every Choose and Write card shows the description and all examples.
 
 ### Flashcards
 
@@ -181,6 +200,7 @@ The main screen. One tap starts the session.
 **Rules**
 - Each meaning is asked **once** per session for progression.
 - Wrong answers are **asked again at the end** of the session for practice. This doesn't count.
+- With **Shuffle the daily session** on (the default), the cards above come in random order, reviews and learning mixed. With it off, reviews come first, in the order listed above. The same meanings are picked either way.
 - Two meanings of the **same word** are never shown back-to-back.
 - After answering a word with several meanings, the card notes e.g. *"bank: 1 of 2 meanings"*.
 - A day runs from local midnight to midnight.
@@ -225,6 +245,8 @@ Based **only on daily-session answers**.
 
 - Daily new / learning count (default **10**).
 - Learning queue size (default **15**).
+- **Shuffle the daily session** (default on), see §6.
+- **Vary the card prompt** (default on), see §4.
 - Pronunciation voice (from the device's available English voices).
 
 ---
