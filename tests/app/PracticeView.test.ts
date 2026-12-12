@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PracticeView from '../../src/app/views/PracticeView.vue'
+import ChooseCard from '../../src/app/components/cards/ChooseCard.vue'
+import WriteCard from '../../src/app/components/cards/WriteCard.vue'
 import { wordsState } from '../../src/app/store/words'
 import { updateMeaning, wordsApi } from '../../src/app/wordsApi'
 import { chrome } from '../../src/app/chrome'
@@ -54,6 +56,7 @@ beforeEach(() => {
   vi.mocked(postAnswer).mockReset()
   vi.mocked(updateMeaning).mockReset()
   wordsState.words = structuredClone(words)
+  wordsState.settings = { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false }
   wordsState.status = 'ready'
   wordsState.error = null
 })
@@ -62,6 +65,25 @@ afterEach(() => {
 })
 
 describe('PracticeView', () => {
+  it.each([true, false])('passes varyPrompt=%s from settings to the cards', async (varyPrompt) => {
+    wordsState.settings = { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt }
+    const { w } = await mountView()
+    await click(w, 'Learning')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    expect(w.findComponent(WriteCard).props('varyPrompt')).toBe(varyPrompt)
+    expect(w.findComponent(WriteCard).props('rng')).toBeTypeOf('function')
+  })
+
+  it.each([true, false])('passes varyPrompt=%s to Choose cards', async (varyPrompt) => {
+    wordsState.settings = { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt }
+    const { w } = await mountView()
+    await click(w, 'Learning')
+    await click(w, 'Choose')
+    await click(w, 'Start practice')
+    expect(w.findComponent(ChooseCard).props('varyPrompt')).toBe(varyPrompt)
+  })
+
   it('Close during a run returns to setup and shows the tab bar', async () => {
     const { w } = await mountView()
     await click(w, 'Known')

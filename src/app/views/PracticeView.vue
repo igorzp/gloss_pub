@@ -241,6 +241,7 @@ watch(
             :word="current.word"
             :words="wordsState.words"
             :rng="rng"
+            :vary-prompt="wordsState.settings?.varyPrompt ?? false"
             @answer="onAnswer"
           />
           <WriteCard
@@ -249,6 +250,8 @@ watch(
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
+            :rng="rng"
+            :vary-prompt="wordsState.settings?.varyPrompt ?? false"
             @answer="onAnswer"
           />
         </template>

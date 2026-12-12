@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import SessionView from '../../src/app/views/SessionView.vue'
+import ChooseCard from '../../src/app/components/cards/ChooseCard.vue'
+import WriteCard from '../../src/app/components/cards/WriteCard.vue'
 import { wordsState } from '../../src/app/store/words'
 import { wordsApi } from '../../src/app/wordsApi'
 import { ApiError } from '../../src/app/api'
@@ -86,6 +88,7 @@ beforeEach(() => {
   vi.mocked(wordsApi.getBootstrap).mockReset()
   vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false } })
   wordsState.words = words
+  wordsState.settings = { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false }
   wordsState.status = 'ready'
   wordsState.error = null
 })
@@ -95,6 +98,19 @@ afterEach(() => {
 })
 
 describe('SessionView', () => {
+  it.each([true, false])('passes varyPrompt=%s from settings to the card', async (varyPrompt) => {
+    const settings = { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt }
+    wordsState.settings = settings
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings })
+    vi.mocked(getToday).mockResolvedValue(today([item(1), item(2, { mode: 'choose' })]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct'))
+    const { w } = await mountView()
+    expect(w.findComponent(WriteCard).props('varyPrompt')).toBe(varyPrompt)
+    await write(w, 'reluctant')
+    await next(w)
+    expect(w.findComponent(ChooseCard).props('varyPrompt')).toBe(varyPrompt)
+  })
+
   it('shows a flashcard, then Choose, and posts the answer; Next waits for the server', async () => {
     vi.mocked(getToday).mockResolvedValue(today([item(1, { kind: 'intro', mode: 'choose' })]))
     const d = deferred<AnswerResponse>()
