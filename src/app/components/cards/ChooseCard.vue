@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { checkChoice } from '../../../shared/rules/check'
+import { acceptedForms, checkChoice } from '../../../shared/rules/check'
 import { chooseOptions } from '../../../shared/rules/choose'
+import { pickPrompt } from '../../../shared/rules/prompt'
+import type { PromptVariant } from '../../../shared/rules/prompt'
 import type { AnswerResult, Meaning, Word } from '../../../shared/types'
 import CardPrompt from './CardPrompt.vue'
 
-const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number }>()
+const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number; varyPrompt?: boolean }>()
 const emit = defineEmits<{
   answer: [{ mode: 'choose'; chosenWordId: number; usedHint: boolean; local: AnswerResult }]
 }>()
 
+const variant: PromptVariant = props.varyPrompt
+  ? pickPrompt(props.meaning, acceptedForms(props.word), props.rng ?? Math.random)
+  : { kind: 'description' }
 const options = chooseOptions(props.meaning, props.words, props.rng ?? Math.random)
 if (!options) console.warn('ChooseCard: not enough words to build options')
 
@@ -32,7 +37,7 @@ function pick(id: number) {
 
 <template>
   <div v-if="options" class="choose">
-    <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" @hint="usedHint = true" />
+    <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" :variant="variant" @hint="usedHint = true" />
     <button
       v-for="o in options"
       :key="o.id"

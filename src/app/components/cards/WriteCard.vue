@@ -2,17 +2,25 @@
 import { computed, ref } from 'vue'
 import { checkWritten } from '../../../shared/rules/check'
 import type { CheckResult } from '../../../shared/rules/check'
+import { acceptedForms } from '../../../shared/rules/check'
 import { writeHints } from '../../../shared/rules/hints'
+import { pickPrompt } from '../../../shared/rules/prompt'
+import type { PromptVariant } from '../../../shared/rules/prompt'
 import type { Meaning, Word } from '../../../shared/types'
 import CardPrompt from './CardPrompt.vue'
 
-const props = defineProps<{ meaning: Meaning; word: Word; words: Word[] }>()
+const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number; varyPrompt?: boolean }>()
 const emit = defineEmits<{
   answer: [{ mode: 'write'; rawAnswer: string; usedHint: boolean; local: CheckResult }]
 }>()
 
+const variant: PromptVariant = props.varyPrompt
+  ? pickPrompt(props.meaning, acceptedForms(props.word), props.rng ?? Math.random)
+  : { kind: 'description' }
 const hints = computed(() => writeHints(props.word.text, props.meaning.description))
-const maxHints = computed(() => (hints.value.translation ? 3 : 2))
+// A translation prompt already shows the translation, so it isn't offered as a hint.
+const translationHint = computed(() => (variant.kind === 'translation' ? null : hints.value.translation))
+const maxHints = computed(() => (translationHint.value ? 3 : 2))
 const shown = ref(0)
 const promptHint = ref(false)
 const value = ref('')
@@ -53,7 +61,7 @@ function giveUp() {
 
 <template>
   <div class="write">
-    <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" @hint="promptHint = true" />
+    <CardPrompt :meaning="meaning" :word="word" :hide-hints="true" :variant="variant" @hint="promptHint = true" />
     <form @submit.prevent="submit">
       <input
         v-model="value"
@@ -69,7 +77,7 @@ function giveUp() {
       />
       <p v-if="anotherWord" class="notice" role="status">That's another word from your list. Which one is it?</p>
       <p v-if="shown >= 1" class="hint-word">{{ hintWord }}</p>
-      <p v-if="shown >= 3" class="hint-translation">Translation: {{ hints.translation }}</p>
+      <p v-if="shown >= 3 && translationHint" class="hint-translation">Translation: {{ translationHint }}</p>
       <div class="row">
         <button type="button" class="btn-ghost hint-btn" :disabled="locked || shown >= maxHints" @click="shown++">
           {{ shown === 0 ? 'Hint' : `Hint ${shown}/${maxHints}` }}

@@ -248,3 +248,81 @@ describe('SpeakButton', () => {
     expect(w.find('button').exists()).toBe(false)
   })
 })
+
+describe('varied prompt', () => {
+  const asDescription = () => 0
+  const asExample = () => 0.5
+  const asTranslation = () => 0.99
+
+  it('CardPrompt example variant shows only that example', () => {
+    const w = mount(CardPrompt, {
+      props: { meaning: reluctantMeaning, word: target, hideHints: true, variant: { kind: 'example', text: 'She was ______ to leave.' } },
+    })
+    expect(w.text()).toContain('She was ______ to leave.')
+    expect(w.text()).not.toContain('unwilling')
+    expect(w.text()).not.toContain('reluctant')
+    expect(w.find('button').exists()).toBe(false)
+  })
+
+  it('CardPrompt translation variant shows the hint as plain text', () => {
+    const w = mount(CardPrompt, {
+      props: { meaning: reluctantMeaning, word: target, hideHints: true, variant: { kind: 'translation', hints: ['неохочий', 'небажаючий'] } },
+    })
+    expect(w.get('.translation-prompt').text()).toBe('неохочий, небажаючий')
+    expect(w.find('.chip').exists()).toBe(false)
+    expect(w.text()).not.toContain('unwilling')
+    expect(w.text()).not.toContain('______')
+    expect(w.emitted('hint')).toBeUndefined()
+  })
+
+  it('CardPrompt keeps the full description card by default', () => {
+    const w = mount(CardPrompt, { props: { meaning: reluctantMeaning, word: target, hideHints: true } })
+    expect(w.text()).toContain('unwilling')
+    expect(w.text()).toContain('She was ______ to leave.')
+  })
+
+  it('WriteCard translation prompt offers two hints and counts a correct answer', async () => {
+    const w = mount(WriteCard, { props: { ...base, varyPrompt: true, rng: asTranslation } })
+    expect(w.get('.translation-prompt').text()).toBe('неохочий')
+    await w.get('input').setValue('reluctant')
+    await w.get('form').trigger('submit')
+    expect(w.emitted('answer')![0][0]).toMatchObject({ usedHint: false, local: { kind: 'correct' } })
+
+    const h = mount(WriteCard, { props: { ...base, varyPrompt: true, rng: asTranslation } })
+    const hint = () => h.get('.hint-btn')
+    await hint().trigger('click')
+    await hint().trigger('click')
+    expect(hint().text()).toBe('Hint 2/2')
+    expect(hint().attributes('disabled')).toBeDefined()
+    expect(h.find('.hint-translation').exists()).toBe(false)
+  })
+
+  it('WriteCard picks with the given rng', () => {
+    const d = mount(WriteCard, { props: { ...base, varyPrompt: true, rng: asDescription } })
+    expect(d.text()).toContain('unwilling')
+    const e = mount(WriteCard, { props: { ...base, varyPrompt: true, rng: asExample } })
+    expect(e.text()).not.toContain('unwilling')
+    expect(e.text()).toContain('She was ______ to leave.')
+  })
+
+  it('WriteCard without varyPrompt keeps the description', () => {
+    const w = mount(WriteCard, { props: { ...base, rng: asTranslation } })
+    expect(w.text()).toContain('unwilling')
+    expect(w.find('.translation-prompt').exists()).toBe(false)
+  })
+
+  it('ChooseCard varyPrompt false keeps the description', () => {
+    const w = mount(ChooseCard, { props: { ...base, rng: seeded(), varyPrompt: false } })
+    expect(w.text()).toContain('unwilling')
+    expect(w.text()).toContain('She was ______ to leave.')
+  })
+
+  it('ChooseCard shows the translation prompt and counts the answer', async () => {
+    const w = mount(ChooseCard, { props: { ...base, rng: asTranslation, varyPrompt: true } })
+    expect(w.get('.translation-prompt').text()).toBe('неохочий')
+    expect(w.text()).not.toContain('unwilling')
+    const right = w.findAll('button').find((b) => b.text() === 'reluctant')!
+    await right.trigger('click')
+    expect(w.emitted('answer')![0][0]).toMatchObject({ usedHint: false, local: 'correct' })
+  })
+})
