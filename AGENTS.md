@@ -11,7 +11,7 @@ npm test            # vitest: projects `unit` (jsdom) and `worker` (local D1)
 npm run typecheck   # vue-tsc -b
 npm run build       # vite build (SPA + Worker)
 npm run dev         # local dev server, DEV_SKIP_ACCESS on localhost only
-npm run gloss -- help   # CLI: check and add words (cli/), GLOSS_URL=http://localhost:5173 for dev
+npm run gloss -- help   # CLI: check and add words, see docs/cli.md; GLOSS_URL=http://localhost:5173 for dev
 npm run build && npx vite preview                      # local preview of the prod build
 npx wrangler d1 migrations apply gloss-prod --local    # apply migrations to the dev DB
 ```

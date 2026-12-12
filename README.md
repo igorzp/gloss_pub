@@ -66,31 +66,7 @@ Push to `main`. Workers Builds runs the tests, applies the migrations and deploy
 
 ## Command-line tool
 
-`gloss` checks and adds words from the terminal, e.g. for a batch of unknown words from one article. `npm run gloss -- help` shows every option and the JSON format.
-
-```sh
-gloss check rotten vivid tenacious          # known / new
-gloss add rotten "decayed, spoiled [гнилий]" --pos adjective --example "The apples were rotten."
-gloss add --file words.json                 # up to 50 words: [{ "text": ..., "description": ... }]
-```
-
-Setup:
-
-1. Add a shell alias and the URL to your shell profile:
-   ```sh
-   alias gloss='node /path/to/gloss/cli/gloss.ts'
-   export GLOSS_URL=https://gloss.<subdomain>.workers.dev   # or http://localhost:5173 with npm run dev
-   ```
-   Against `localhost`, nothing else is needed.
-2. For the deployed app, in Zero Trust: Access → Service Auth → create a service token `gloss-cli`. On the Gloss Access application, add a policy with action **Service Auth** that includes that token.
-3. Store both halves in the macOS Keychain:
-   ```sh
-   security add-generic-password -s gloss-cli -a client-id -w '<client id>'
-   security add-generic-password -s gloss-cli -a client-secret -w '<client secret>'
-   ```
-4. Worker `gloss` → Settings → Variables and Secrets → add a **Secret** `CLI_TOKEN_CLIENT_ID` = the client ID. Use a secret, not a text variable: deploys replace text variables with `wrangler.jsonc`, but they keep secrets.
-
-The token can only check and add words (ARCHITECTURE_SPEC §8.2). Service tokens expire after a year by default. When the CLI says "Access rejected the service token", renew it and repeat steps 3–4.
+`gloss` checks and adds words from the terminal, e.g. a batch of unknown words from one article. Claude Code can run it too. See [docs/cli.md](docs/cli.md) for setup (config file, Access service token, Keychain) and usage.
 
 ## Restoring data
 
