@@ -160,7 +160,7 @@ describe('formatting', () => {
 
 describe('HELP', () => {
   it('covers commands, options and the JSON shape', () => {
-    for (const s of ['check', 'add', '--file', '--json', '--pos', '--example', '--also', 'GLOSS_URL', '"description"']) {
+    for (const s of ['check', 'add', '--file', '--json', '--pos', '--example', '--also', 'GLOSS_URL', 'gloss.config.json', '"description"']) {
       expect(HELP).toContain(s)
     }
   })

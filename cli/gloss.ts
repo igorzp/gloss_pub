@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFile, realpath } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import {
+  CONFIG_FILE,
   HELP,
   UsageError,
   buildRequest,
@@ -12,6 +13,7 @@ import {
   isLocalUrl,
   localDate,
   parseArgs,
+  parseConfig,
   parseSimpleWords,
   parseWordList,
   toWordInputs,
@@ -22,6 +24,8 @@ export interface Deps {
   env: Record<string, string | undefined>
   readStdin: () => Promise<string>
   readFile: (path: string) => Promise<string>
+  /** Contents of gloss.config.json in the repo root, or null if it doesn't exist. */
+  readConfig: () => Promise<string | null>
   /** Reads `account` from the Keychain service "gloss-cli"; null if missing. */
   keychain: (account: 'client-id' | 'client-secret') => string | null
   now: () => Date
@@ -56,22 +60,36 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     return 0
   }
 
-  const baseUrl = deps.env.GLOSS_URL
+  let baseUrl = deps.env.GLOSS_URL
   if (!baseUrl) {
-    deps.err('GLOSS_URL is not set, e.g. export GLOSS_URL=http://localhost:5173')
+    const text = await deps.readConfig()
+    if (text !== null) {
+      try {
+        baseUrl = parseConfig(text).url
+      } catch (e) {
+        if (e instanceof UsageError) {
+          deps.err(e.message)
+          return 2
+        }
+        throw e
+      }
+    }
+  }
+  if (!baseUrl) {
+    deps.err(`No Gloss URL: copy gloss.config.example.json to ${CONFIG_FILE} in the repo root and set "url", or set GLOSS_URL.`)
     return 2
   }
   let parsedUrl: URL
   try {
     parsedUrl = new URL(baseUrl)
   } catch {
-    deps.err('GLOSS_URL is not a valid URL, e.g. https://gloss.<subdomain>.workers.dev')
+    deps.err('The Gloss URL is not a valid URL, e.g. https://gloss.<subdomain>.workers.dev')
     return 2
   }
   let creds: { id: string; secret: string } | null = null
   if (!isLocalUrl(baseUrl)) {
     if (parsedUrl.protocol !== 'https:') {
-      deps.err('GLOSS_URL must use https for anything but localhost, so the token is never sent in clear text')
+      deps.err('The Gloss URL must use https for anything but localhost, so the token is never sent in clear text')
       return 2
     }
     const id = deps.env.GLOSS_CLIENT_ID || deps.keychain('client-id')
@@ -177,6 +195,11 @@ if (await isMain()) {
     env: process.env,
     readStdin,
     readFile: (path) => readFile(path, 'utf8'),
+    readConfig: () =>
+      readFile(new URL(`../${CONFIG_FILE}`, import.meta.url), 'utf8').catch((e: { code?: string }) => {
+        if (e.code === 'ENOENT') return null
+        throw e
+      }),
     keychain,
     now: () => new Date(),
     out: (s) => process.stdout.write(`${s}\n`),

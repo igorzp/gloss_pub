@@ -19,6 +19,7 @@ function makeDeps(over: Partial<Deps> & { response?: Response } = {}) {
     env: { GLOSS_URL: PROD, GLOSS_CLIENT_ID: 'cid', GLOSS_CLIENT_SECRET: SECRET },
     readStdin: async () => '',
     readFile: async () => '[]',
+    readConfig: async () => null,
     keychain: () => null,
     now: () => new Date(2026, 11, 11, 9, 0),
     out: (s) => out.push(s),
@@ -146,7 +147,7 @@ describe('gloss run', () => {
   it('an invalid GLOSS_URL exits 2', async () => {
     const t = makeDeps({ env: { GLOSS_URL: 'gloss.example.dev' } })
     expect(await run(['check', 'bank'], t.deps)).toBe(2)
-    expect(t.err.join('\n')).toContain('GLOSS_URL is not a valid URL')
+    expect(t.err.join('\n')).toContain('not a valid URL')
   })
 
   it('a broken JSON body exits 1', async () => {
@@ -155,10 +156,37 @@ describe('gloss run', () => {
     expect(t.err.join('\n')).toContain('unexpected response (status 502)')
   })
 
-  it('missing GLOSS_URL exits 2', async () => {
+  it('no URL in env or config exits 2 and names the config file', async () => {
     const t = makeDeps({ env: {} })
     expect(await run(['check', 'bank'], t.deps)).toBe(2)
-    expect(t.err.join('\n')).toContain('GLOSS_URL is not set')
+    expect(t.err.join('\n')).toContain('gloss.config.json')
+  })
+
+  it('uses the url from gloss.config.json when GLOSS_URL is not set', async () => {
+    const t = makeDeps({
+      env: { GLOSS_CLIENT_ID: 'cid', GLOSS_CLIENT_SECRET: SECRET },
+      readConfig: async () => '{"url":"https://from-config.example.dev"}',
+    })
+    expect(await run(['check', 'bank'], t.deps)).toBe(0)
+    expect(t.requests[0]!.url).toBe('https://from-config.example.dev/api/words/check')
+  })
+
+  it('GLOSS_URL overrides the config file', async () => {
+    const t = makeDeps({
+      env: { GLOSS_URL: 'http://localhost:5173' },
+      readConfig: async () => '{"url":"https://from-config.example.dev"}',
+    })
+    await run(['check', 'bank'], t.deps)
+    expect(t.requests[0]!.url).toBe('http://localhost:5173/api/words/check')
+  })
+
+  it('an invalid config file exits 2', async () => {
+    for (const text of ['{not json', '{"url": 5}', '[]']) {
+      const t = makeDeps({ env: {}, readConfig: async () => text })
+      expect(await run(['check', 'bank'], t.deps)).toBe(2)
+      expect(t.err.join('\n')).toContain('gloss.config.json')
+      expect(t.requests).toHaveLength(0)
+    }
   })
 
   it('usage error exits 2 and points to help', async () => {

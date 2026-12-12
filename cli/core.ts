@@ -54,8 +54,10 @@ Output (text mode):
   check:  "known: <word>" or "new: <word>", one per line, in input order.
   add:    "added: <word>", "skipped: <word> (already in list)" or "skipped: <word> (repeated)".
 
-Environment:
-  GLOSS_URL             Base URL of Gloss, e.g. http://localhost:5173 for npm run dev.
+Configuration:
+  gloss.config.json     In the repo root, git-ignored: { "url": "https://gloss.<subdomain>.workers.dev" }.
+                        Copy gloss.config.example.json to start.
+  GLOSS_URL             Overrides the config url, e.g. GLOSS_URL=http://localhost:5173 for npm run dev.
   GLOSS_CLIENT_ID       Access service token client ID (default: macOS Keychain,
   GLOSS_CLIENT_SECRET   service "gloss-cli", accounts "client-id" and "client-secret").
                         Not needed for localhost.
@@ -184,6 +186,26 @@ export function buildRequest(o: {
     url: `${o.baseUrl.replace(/\/+$/, '')}${o.path}`,
     init: { method: 'POST', headers, body: JSON.stringify(o.body), redirect: 'manual' },
   }
+}
+
+export const CONFIG_FILE = 'gloss.config.json'
+
+export interface Config { url?: string }
+
+/** Parses gloss.config.json. Only non-secret settings live there; the token stays in the Keychain. */
+export function parseConfig(text: string): Config {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new UsageError(`${CONFIG_FILE} is not valid JSON`)
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    throw new UsageError(`${CONFIG_FILE} must be an object like { "url": "https://…" }`)
+  }
+  const { url } = data as { url?: unknown }
+  if (url !== undefined && typeof url !== 'string') throw new UsageError(`${CONFIG_FILE}: "url" must be a string`)
+  return url === undefined ? {} : { url }
 }
 
 export function isLocalUrl(baseUrl: string): boolean {
