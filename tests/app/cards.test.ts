@@ -317,6 +317,12 @@ describe('varied prompt', () => {
     expect(w.text()).toContain('She was ______ to leave.')
   })
 
+  it('ChooseCard never shows a translation another word shares', () => {
+    const loath = word(6, 'loath', [meaning({ id: 60, wordId: 6, partOfSpeech: 'adjective', description: 'not willing [неохочий]' })])
+    const w = mount(ChooseCard, { props: { ...base, words: [...words, loath], rng: asTranslation, varyPrompt: true } })
+    expect(w.find('.translation-prompt').exists()).toBe(false)
+  })
+
   it('ChooseCard shows the translation prompt and counts the answer', async () => {
     const w = mount(ChooseCard, { props: { ...base, rng: asTranslation, varyPrompt: true } })
     expect(w.get('.translation-prompt').text()).toBe('неохочий')

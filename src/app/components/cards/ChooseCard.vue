@@ -13,7 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const variant: PromptVariant = props.varyPrompt
-  ? pickPrompt(props.meaning, acceptedForms(props.word), props.rng ?? Math.random)
+  ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random)
   : { kind: 'description' }
 const options = chooseOptions(props.meaning, props.words, props.rng ?? Math.random)
 if (!options) console.warn('ChooseCard: not enough words to build options')

@@ -15,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const variant: PromptVariant = props.varyPrompt
-  ? pickPrompt(props.meaning, acceptedForms(props.word), props.rng ?? Math.random)
+  ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random)
   : { kind: 'description' }
 const hints = computed(() => writeHints(props.word.text, props.meaning.description))
 // A translation prompt already shows the translation, so it isn't offered as a hint.

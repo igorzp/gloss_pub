@@ -112,7 +112,8 @@ With **Vary the card prompt** on (the default), each Choose and Write card shows
 | **Translation** | the description has a translation hint | only the translation hint(s) |
 
 - Each prompt type has the same chance, however many examples there are.
-- An example in which the word can't be blanked (for example an irregular form not listed in **Also accept**) is never used as a prompt.
+- An example is never used as a prompt if it would still show the word: the word can't be blanked in it (an irregular form not listed in **Also accept**), or a form is left inside a longer word ("Reluctantly", "running", or "looks after" for *look after*).
+- A translation is never used as a prompt if another word in your list has the same translation hint, or if a hint is the word itself.
 - A correct answer counts the same with every prompt. A translation-only card counts too: the translation is the prompt, not a hint.
 - On a translation-only Write card, the translation hint isn't offered, so there are 2 hints.
 - A card asked again at the end of a session gets a new pick.

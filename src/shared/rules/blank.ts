@@ -3,7 +3,7 @@ import { BLANK } from './constants'
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Mirror normalizeAnswer: any apostrophe variant matches any other, and any whitespace run matches any other.
-const formPattern = (f: string) =>
+export const formPattern = (f: string) =>
   escapeRe(f)
     .replace(/['’‘ʼ′]/g, "['’‘ʼ′]")
     .replace(/\s+/g, '\\s+')
