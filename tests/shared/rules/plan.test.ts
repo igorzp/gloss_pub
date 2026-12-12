@@ -5,7 +5,7 @@ import type { Meaning, Settings } from '../../../src/shared/types'
 import { meaning } from '../factories'
 
 const today = '2026-10-17'
-const settings: Settings = { dailyLearning: 10, queueSize: 15 }
+const settings: Settings = { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false }
 
 function learning(id: number, extra: Record<string, unknown> = {}) {
   return meaning({
@@ -62,9 +62,9 @@ describe('buildDailyPlan', () => {
       meaning({ id: 4, createdAt: '2026-10-04T00:00:00Z', progress: { learnNextAt: '2026-10-12T00:00:00Z' } }),
       meaning({ id: 5, createdAt: '2026-10-05T00:00:00Z' }),
     ]
-    const s = { dailyLearning: 10, queueSize: 2 }
+    const s = { dailyLearning: 10, queueSize: 2, shuffleSession: false, varyPrompt: false }
     expect(buildDailyPlan(ms, s, today).promote).toEqual([4, 2])
-    expect(buildDailyPlan(ms, { ...s, queueSize: 1 }, today).promote).toEqual([4])
+    expect(buildDailyPlan(ms, { ...s, queueSize: 1, shuffleSession: false, varyPrompt: false }, today).promote).toEqual([4])
   })
 
   it('review cap', () => {
@@ -100,7 +100,7 @@ describe('buildDailyPlan', () => {
       meaning({ id: 102, createdAt: '2026-10-02T00:00:00Z' }),
       meaning({ id: 103, createdAt: '2026-10-03T00:00:00Z' }),
     ]
-    const plan = buildDailyPlan(ms, { dailyLearning: 10, queueSize: 18 }, today)
+    const plan = buildDailyPlan(ms, { dailyLearning: 10, queueSize: 18, shuffleSession: false, varyPrompt: false }, today)
     expect(plan.promote).toEqual([101, 102, 103])
     const intros = plan.items.filter((i) => i.kind === 'intro')
     expect(intros.map((i) => i.meaningId).sort()).toEqual([101, 102, 103])
@@ -114,7 +114,7 @@ describe('buildDailyPlan', () => {
       meaning({ id: 6, createdAt: '2026-10-01T00:00:00Z' }),
       meaning({ id: 9, createdAt: '2026-10-09T00:00:00Z', progress: { learnNextAt: '2026-10-16T00:00:00Z' } }),
     ]
-    const plan = buildDailyPlan(ms, { dailyLearning: 2, queueSize: 10 }, today)
+    const plan = buildDailyPlan(ms, { dailyLearning: 2, queueSize: 10, shuffleSession: false, varyPrompt: false }, today)
     expect(plan.promote).toEqual([9, 6])
     expect(plan.items.map((i) => i.meaningId)).toEqual([9, 1])
     expect(plan.items.every((i) => i.kind === 'intro')).toBe(true)
@@ -129,7 +129,7 @@ describe('buildDailyPlan', () => {
       meaning({ id: 4, createdAt: '2026-10-01T00:00:00Z' }),
       meaning({ id: 3, createdAt: '2026-10-02T00:00:00Z' }),
     ]
-    const plan = buildDailyPlan(ms, { dailyLearning: 10, queueSize: 10 }, today)
+    const plan = buildDailyPlan(ms, { dailyLearning: 10, queueSize: 10, shuffleSession: false, varyPrompt: false }, today)
     expect(plan.items.map((i) => i.meaningId)).toEqual([8, 7, 2, 1, 3, 4])
   })
 
@@ -253,7 +253,7 @@ describe('buildDailyPlan', () => {
 
   it('adjacency property: never adjacent when an arrangement exists; always a permutation', () => {
     const rng = lcg(20261017)
-    const big: Settings = { dailyLearning: 100, queueSize: 100 }
+    const big: Settings = { dailyLearning: 100, queueSize: 100, shuffleSession: false, varyPrompt: false }
     let checked = 0
     for (let run = 0; run < 200; run++) {
       const nWords = 1 + Math.floor(rng() * 4)

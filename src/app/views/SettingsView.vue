@@ -61,7 +61,12 @@ async function save() {
   if (d === null || q === null) return
   saving.value = true
   try {
-    const r = await updateSettings({ dailyLearning: d, queueSize: q })
+    const r = await updateSettings({
+      dailyLearning: d,
+      queueSize: q,
+      shuffleSession: wordsState.settings?.shuffleSession ?? true,
+      varyPrompt: wordsState.settings?.varyPrompt ?? true,
+    })
     setSettings(r.settings)
     saved.value = true
   } catch (e) {

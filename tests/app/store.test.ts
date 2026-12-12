@@ -17,13 +17,13 @@ describe('words store', () => {
     const api = {
       getBootstrap: async () => ({
         words: [word(1, 'zebra'), word(2, 'apple'), word(3, 'Bank')],
-        settings: { dailyLearning: 10, queueSize: 15 },
+        settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false },
       }),
     }
     await loadWords(api as never)
     expect(wordsState.status).toBe('ready')
     expect(names()).toEqual(['apple', 'Bank', 'zebra'])
-    expect(wordsState.settings).toEqual({ dailyLearning: 10, queueSize: 15 })
+    expect(wordsState.settings).toEqual({ dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false })
   })
 
   it('loadWords failure sets error', async () => {
@@ -61,7 +61,7 @@ function deferred<T>() {
   })
   return { promise, resolve, reject }
 }
-const settings = { dailyLearning: 10, queueSize: 15 }
+const settings = { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false }
 
 describe('stale refresh guards', () => {
   it('upsert during a load survives the stale response', async () => {
@@ -122,17 +122,17 @@ describe('stale refresh guards', () => {
 
 describe('setSettings', () => {
   it('saved settings survive a stale in-flight bootstrap', async () => {
-    let resolveStale!: (v: { words: never[]; settings: { dailyLearning: number; queueSize: number } }) => void
-    const stale = new Promise<{ words: never[]; settings: { dailyLearning: number; queueSize: number } }>((r) => { resolveStale = r })
+    let resolveStale!: (v: { words: never[]; settings: { dailyLearning: number; queueSize: number; shuffleSession: boolean; varyPrompt: boolean } }) => void
+    const stale = new Promise<{ words: never[]; settings: { dailyLearning: number; queueSize: number; shuffleSession: boolean; varyPrompt: boolean } }>((r) => { resolveStale = r })
     const getBootstrap = vi
       .fn()
       .mockReturnValueOnce(stale)
-      .mockResolvedValue({ words: [], settings: { dailyLearning: 5, queueSize: 8 } })
+      .mockResolvedValue({ words: [], settings: { dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false } })
     const p = loadWords({ getBootstrap })
-    setSettings({ dailyLearning: 5, queueSize: 8 })
-    resolveStale({ words: [], settings: { dailyLearning: 10, queueSize: 15 } })
+    setSettings({ dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false })
+    resolveStale({ words: [], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     await p
-    expect(wordsState.settings).toEqual({ dailyLearning: 5, queueSize: 8 })
+    expect(wordsState.settings).toEqual({ dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false })
     expect(getBootstrap).toHaveBeenCalledTimes(2)
   })
 })
@@ -226,7 +226,7 @@ describe('upsertMeaning', () => {
     const api = {
       getBootstrap: async () => {
         await gate
-        return { words: [word(1, 'bank', [meaning({ id: 5, wordId: 1, description: 'server' })])], settings: { dailyLearning: 10, queueSize: 15 } }
+        return { words: [word(1, 'bank', [meaning({ id: 5, wordId: 1, description: 'server' })])], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } }
       },
     }
     const p = loadWords(api as never)

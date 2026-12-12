@@ -295,7 +295,7 @@ describe('WordEditView', () => {
   it('shows an error with Retry when the first load failed', async () => {
     wordsState.status = 'error'
     wordsState.error = new ApiError('network')
-    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15 } })
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     const { w } = await mountView('/words/1/edit')
     expect(w.text()).not.toContain('Loading…')
     expect(w.text()).toContain('Could not load words.')
@@ -320,7 +320,7 @@ describe('WordEditView', () => {
   })
 
   it('refreshes on a stale 404 or non-duplicate 409', async () => {
-    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15 } })
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [bank], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     vi.mocked(updateMeaning).mockRejectedValue(new ApiError('http', 404, { error: 'not_found' }))
     const { w } = await mountView('/words/1/edit')
     await w.findAll('[data-testid="description"]')[0].setValue('edited')

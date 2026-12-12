@@ -30,6 +30,8 @@ export const addMeaningsSchema = z.object({
 export const settingsSchema = z.object({
   dailyLearning: z.number().int().min(1).max(50),
   queueSize: z.number().int().min(1).max(100),
+  shuffleSession: z.boolean(),
+  varyPrompt: z.boolean(),
 })
 
 const answerBase = {

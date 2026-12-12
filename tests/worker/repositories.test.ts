@@ -118,7 +118,7 @@ describe('repositories', () => {
   })
 
   it('settings.get returns the seeded settings', async () => {
-    expect(await new SettingsRepository(db).get()).toEqual({ dailyLearning: 10, queueSize: 15 })
+    expect(await new SettingsRepository(db).get()).toEqual({ dailyLearning: 10, queueSize: 15, shuffleSession: true, varyPrompt: true })
   })
 
   it('findById of a missing id returns null', async () => {

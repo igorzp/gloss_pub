@@ -23,6 +23,6 @@ export interface Meaning {
   createdAt: string; progress: Progress
 }
 export interface Word { id: number; text: string; createdAt: string; meanings: Meaning[] }
-export interface Settings { dailyLearning: number; queueSize: number }
+export interface Settings { dailyLearning: number; queueSize: number; shuffleSession: boolean; varyPrompt: boolean }
 export type AnswerResult = 'correct' | 'almost' | 'wrong'
 export type CardMode = 'choose' | 'write'

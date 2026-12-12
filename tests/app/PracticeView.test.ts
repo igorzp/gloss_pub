@@ -242,7 +242,7 @@ describe('PracticeView', () => {
     wordsState.words = []
     wordsState.status = 'error'
     vi.mocked(wordsApi.getBootstrap).mockReset()
-    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3 } })
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false } })
     const { w } = await mountView()
     expect(w.text()).toContain("Couldn't load your words.")
     expect(w.text()).not.toContain('No words here yet')

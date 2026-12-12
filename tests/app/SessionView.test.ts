@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.mocked(getSummary).mockReset()
   vi.mocked(getSummary).mockResolvedValue(summary)
   vi.mocked(wordsApi.getBootstrap).mockReset()
-  vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3 } })
+  vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words, settings: { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false } })
   wordsState.words = words
   wordsState.status = 'ready'
   wordsState.error = null
@@ -301,7 +301,7 @@ describe('SessionView final review', () => {
 
   it('reloads the words when a plan item is missing from the store, then shows it', async () => {
     const late = word(6, 'late', [meaning({ id: 60, wordId: 6, description: 'meaning of late', progress: learning })])
-    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [...words, late], settings: { dailyLearning: 5, queueSize: 3 } })
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [...words, late], settings: { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false } })
     vi.mocked(getToday).mockResolvedValue(today([item(6)]))
     const { w } = await mountView()
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
@@ -524,7 +524,7 @@ describe('SessionView Paper', () => {
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
     expect(button(w, 'Retry')).toBeUndefined()
     expect(w.find('.skeleton').exists()).toBe(true)
-    d.resolve({ words, settings: { dailyLearning: 5, queueSize: 3 } })
+    d.resolve({ words, settings: { dailyLearning: 5, queueSize: 3, shuffleSession: false, varyPrompt: false } })
     await flushPromises()
     expect(position(w)).toBe('1 of 1')
   })

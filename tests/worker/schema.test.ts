@@ -12,6 +12,11 @@ describe('D1 schema', () => {
     expect(row).toEqual({ daily_learning: 10, queue_size: 15 })
   })
 
+  it('settings row defaults both variety switches on', async () => {
+    const row = await db.prepare('SELECT shuffle_session, vary_prompt FROM settings WHERE id = 1').first()
+    expect(row).toEqual({ shuffle_session: 1, vary_prompt: 1 })
+  })
+
   it('deleting a word cascades', async () => {
     const date = '2026-01-01'
     await db.prepare('INSERT INTO words (id, text, text_norm, created_at) VALUES (1, ?, ?, ?)').bind('cascade', 'cascade', NOW).run()

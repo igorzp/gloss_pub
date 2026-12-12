@@ -37,7 +37,7 @@ beforeEach(() => {
     },
   })
   wordsState.words = []
-  wordsState.settings = { dailyLearning: 10, queueSize: 15 }
+  wordsState.settings = { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false }
   wordsState.status = 'ready'
   wordsState.error = null
   vi.mocked(updateSettings).mockReset()
@@ -93,14 +93,14 @@ describe('SettingsView', () => {
   })
 
   it('saves valid values, updates the store and shows Saved', async () => {
-    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 5, queueSize: 8 } })
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false } })
     const w = await mountView()
     await daily(w).setValue('5')
     await queue(w).setValue('8')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(updateSettings).toHaveBeenCalledWith({ dailyLearning: 5, queueSize: 8 })
-    expect(wordsState.settings).toEqual({ dailyLearning: 5, queueSize: 8 })
+    expect(updateSettings).toHaveBeenCalledWith({ dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false })
+    expect(wordsState.settings).toEqual({ dailyLearning: 5, queueSize: 8, shuffleSession: false, varyPrompt: false })
     expect(w.text()).toContain('Saved')
   })
 
@@ -133,17 +133,17 @@ describe('SettingsView', () => {
   })
 
   it('+ raises Learning cards per day and Save sends it', async () => {
-    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 11, queueSize: 15 } })
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 11, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     const w = await mountView()
     await w.get('button[aria-label="Increase Learning cards per day"]').trigger('click')
     expect((daily(w).element as HTMLInputElement).value).toBe('11')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(updateSettings).toHaveBeenCalledWith({ dailyLearning: 11, queueSize: 15 })
+    expect(updateSettings).toHaveBeenCalledWith({ dailyLearning: 11, queueSize: 15, shuffleSession: false, varyPrompt: false })
   })
 
   it('stepper clicks clear Saved', async () => {
-    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 10, queueSize: 15 } })
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     const w = await mountView()
     await w.get('form').trigger('submit')
     await flushPromises()
@@ -162,14 +162,14 @@ describe('SettingsView', () => {
   })
 
   it('Save shows Saving… while the request runs', async () => {
-    let done!: (v: { settings: { dailyLearning: number; queueSize: number } }) => void
+    let done!: (v: { settings: { dailyLearning: number; queueSize: number; shuffleSession: boolean; varyPrompt: boolean } }) => void
     vi.mocked(updateSettings).mockReturnValue(new Promise((r) => { done = r }))
     const w = await mountView()
     await w.get('form').trigger('submit')
     const save = w.get('button[type="submit"]')
     expect(save.text()).toContain('Saving…')
     expect(save.attributes('aria-busy')).toBe('true')
-    done({ settings: { dailyLearning: 10, queueSize: 15 } })
+    done({ settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     await flushPromises()
     expect(w.get('button[type="submit"]').text()).toBe('Save')
   })

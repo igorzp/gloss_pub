@@ -156,7 +156,7 @@ describe('WordsView', () => {
   it('refreshes the store and says so on a stale 404', async () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(deleteWord).mockRejectedValue(new ApiError('http', 404, { error: 'not_found' }))
-    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [apple], settings: { dailyLearning: 10, queueSize: 15 } })
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: [apple], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
     const w = await mountView('/words?open=1')
     await button(w, 'Delete').find((b) => b.attributes('data-scope') === 'word')!.trigger('click')
     await flushPromises()

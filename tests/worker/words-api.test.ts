@@ -42,7 +42,7 @@ describe('words api', () => {
     const { call } = await setup()
     const r = await call('GET', '/api/bootstrap')
     expect(r.status).toBe(200)
-    expect(r.body).toEqual({ words: [], settings: { dailyLearning: 10, queueSize: 15 } })
+    expect(r.body).toEqual({ words: [], settings: { dailyLearning: 10, queueSize: 15, shuffleSession: true, varyPrompt: true } })
   })
 
   it('create word', async () => {
