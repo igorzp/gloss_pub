@@ -58,6 +58,7 @@ export class SessionService {
       words.flatMap((w) => w.meanings),
       settings,
       date,
+      Math.random,
     ).items
     const reviews = preview.filter((it) => it.kind === 'review').length
     return {
@@ -74,7 +75,7 @@ export class SessionService {
     if (await this.plans.findByDate(date)) return this.today(date)
     const [words, settings] = await Promise.all([this.words.listAll(), this.settings.get()])
     const all = words.flatMap((w) => w.meanings)
-    const plan = buildDailyPlan(all, settings, date)
+    const plan = buildDailyPlan(all, settings, date, Math.random)
 
     if (plan.items.length === 0) {
       await this.db.batch([this.plans.completeStmt(date, this.now())])

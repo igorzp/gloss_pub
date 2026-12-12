@@ -1,6 +1,7 @@
 import type { CardMode, LocalDate, Meaning, Settings } from '../types'
 import { CHOOSE_OPTION_COUNT, MAX_REVIEWS_PER_DAY } from './constants'
 import { promoteToLearning } from './progression'
+import { shuffle } from './shuffle'
 import { spreadSameWord } from './spread'
 
 export type PlanItemKind = 'review' | 'learning' | 'intro'
@@ -43,6 +44,7 @@ export function buildDailyPlan(
   meanings: Meaning[],
   settings: Settings,
   today: LocalDate,
+  rng: () => number,
 ): { promote: number[]; items: PlanItem[] } {
   // 1. Promote
   const learningNow = meanings.filter((m) => m.progress.stage === 'learning')
@@ -104,10 +106,11 @@ export function buildDailyPlan(
     ),
   ].slice(0, settings.dailyLearning)
 
-  // 4. Order: reviews first, then learning, then spread same-word items apart
-  const items = spreadSameWord([
+  // 4. Order: reviews first, then learning (or all shuffled together), then spread same-word items apart
+  const ordered: PlanItem[] = [
     ...reviews.map((m): PlanItem => ({ meaningId: m.id, wordId: m.wordId, kind: 'review', mode: 'write' })),
     ...learningItems,
-  ])
+  ]
+  const items = spreadSameWord(settings.shuffleSession ? shuffle(ordered, rng) : ordered)
   return { promote, items }
 }

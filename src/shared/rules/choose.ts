@@ -1,17 +1,9 @@
 import type { Meaning, Word } from '../types'
 import { CHOOSE_OPTION_COUNT } from './constants'
+import { shuffle } from './shuffle'
 
 export function canChoose(words: Word[]): boolean {
   return words.length >= CHOOSE_OPTION_COUNT
-}
-
-function shuffle<T>(items: T[], rng: () => number): T[] {
-  const a = items.slice()
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
 }
 
 export function chooseOptions(target: Meaning, words: Word[], rng: () => number): Word[] | null {

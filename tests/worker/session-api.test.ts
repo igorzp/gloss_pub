@@ -112,6 +112,27 @@ describe('session api', () => {
     expect(r.body.items.every((it: any) => it.mode === 'choose')).toBe(true)
   })
 
+  it('start keeps the unshuffled order when shuffle is off', async () => {
+    const { call, seed } = await setup()
+    const words = await seed('Apple', 'Table', 'Chair', 'House', 'River', 'Cloud')
+    await call('PUT', '/api/settings', { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: true })
+    const r = await call('POST', '/api/today/start')
+    expect(r.body.items.map((it: any) => it.meaningId)).toEqual(words.map((w) => w.meanings[0].id))
+  })
+
+  it('start picks the same items when shuffle is on', async () => {
+    const { call, seed } = await setup()
+    const words = await seed('Apple', 'Table', 'Chair', 'House', 'River', 'Cloud')
+    const ids = words.map((w) => w.meanings[0].id).sort((a: number, b: number) => a - b)
+    const preview = (await call('GET', '/api/today')).body.preview
+    expect(preview).toEqual({ reviews: 0, learning: 6 })
+    const r = await call('POST', '/api/today/start')
+    expect(r.body.items.map((it: any) => it.meaningId).sort((a: number, b: number) => a - b)).toEqual(ids)
+    expect(r.body.items.every((it: any) => it.kind === 'intro' && it.mode === 'choose')).toBe(true)
+    const again = await call('POST', '/api/today/start')
+    expect(again.body.items).toEqual(r.body.items)
+  })
+
   it('start with nothing to do', async () => {
     const { call } = await setup()
     const r = await call('POST', '/api/today/start')
