@@ -14,6 +14,8 @@ const QUEUE_MSG = 'Learning queue size must be a whole number from 1 to 100'
 
 const daily = ref('')
 const queue = ref('')
+const shuffleSession = ref(true)
+const varyPrompt = ref(true)
 const dailyError = ref('')
 const queueError = ref('')
 const saveError = ref('')
@@ -28,6 +30,8 @@ function prefill() {
   filled = true
   daily.value = String(s.dailyLearning)
   queue.value = String(s.queueSize)
+  shuffleSession.value = s.shuffleSession
+  varyPrompt.value = s.varyPrompt
 }
 prefill()
 
@@ -64,8 +68,8 @@ async function save() {
     const r = await updateSettings({
       dailyLearning: d,
       queueSize: q,
-      shuffleSession: wordsState.settings?.shuffleSession ?? true,
-      varyPrompt: wordsState.settings?.varyPrompt ?? true,
+      shuffleSession: shuffleSession.value,
+      varyPrompt: varyPrompt.value,
     })
     setSettings(r.settings)
     saved.value = true
@@ -144,6 +148,14 @@ onMounted(async () => {
         <p v-if="dailyError" role="alert" class="error">{{ dailyError }}</p>
         <NumberStepper v-model="queue" name="queueSize" label="Learning queue size" :min="1" :max="100" @update:model-value="saved = false" />
         <p v-if="queueError" role="alert" class="error">{{ queueError }}</p>
+        <label class="switch">
+          <input v-model="shuffleSession" type="checkbox" name="shuffleSession" @change="saved = false" />
+          Shuffle the daily session
+        </label>
+        <label class="switch">
+          <input v-model="varyPrompt" type="checkbox" name="varyPrompt" @change="saved = false" />
+          Vary the card prompt
+        </label>
         <p class="muted">Changes apply from the next session.</p>
         <BusyButton type="submit" class="btn-primary save" :busy="saving" busy-label="Saving…">Save</BusyButton>
         <p v-if="saved" role="status" class="saved">Saved</p>
@@ -183,4 +195,6 @@ p { margin: 0; }
 .save { width: 100%; }
 .test { margin-top: 12px; }
 .saved { color: var(--stage-known-fg); }
+.switch { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); }
+.switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
 </style>

@@ -83,6 +83,38 @@ describe('SettingsView', () => {
     expect(updateSettings).not.toHaveBeenCalled()
   })
 
+  it('prefills the variety switches', async () => {
+    wordsState.settings = { dailyLearning: 10, queueSize: 15, shuffleSession: true, varyPrompt: false }
+    const w = await mountView()
+    expect((w.get('input[name="shuffleSession"]').element as HTMLInputElement).checked).toBe(true)
+    expect((w.get('input[name="varyPrompt"]').element as HTMLInputElement).checked).toBe(false)
+    expect(w.get('label:has(input[name="shuffleSession"])').text()).toContain('Shuffle the daily session')
+    expect(w.get('label:has(input[name="varyPrompt"])').text()).toContain('Vary the card prompt')
+  })
+
+  it('saves the switches with the numbers', async () => {
+    wordsState.settings = { dailyLearning: 10, queueSize: 15, shuffleSession: true, varyPrompt: false }
+    const next = { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: true }
+    vi.mocked(updateSettings).mockResolvedValue({ settings: next })
+    const w = await mountView()
+    await w.get('input[name="shuffleSession"]').setValue(false)
+    await w.get('input[name="varyPrompt"]').setValue(true)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateSettings).toHaveBeenCalledWith(next)
+    expect(wordsState.settings).toEqual(next)
+  })
+
+  it('toggling a switch hides Saved', async () => {
+    vi.mocked(updateSettings).mockResolvedValue({ settings: { dailyLearning: 10, queueSize: 15, shuffleSession: false, varyPrompt: false } })
+    const w = await mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Saved')
+    await w.get('input[name="varyPrompt"]').setValue(true)
+    expect(w.text()).not.toContain('Saved')
+  })
+
   it('rejects an out-of-range queue size', async () => {
     const w = await mountView()
     await queue(w).setValue('101')
