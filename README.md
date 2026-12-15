@@ -4,15 +4,15 @@ A single-user vocabulary web app: a Vue 3 SPA plus a Hono API on one Cloudflare 
 
 See [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [ARCHITECTURE_SPEC.md](ARCHITECTURE_SPEC.md).
 
-> **Public copy.** This is a read-only mirror of the private repo the app deploys from, with the full commit history. The Cloudflare identifiers in `wrangler.jsonc` (D1 `database_id`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) are replaced with placeholders throughout the history, and author emails use the GitHub noreply address. To run your own instance, follow *First-time Cloudflare setup* below and put in your own values.
+> **Public copy.** This is a read-only mirror of the private repo the app deploys from, with the development history of published features. Private task tracking is excluded. The Cloudflare identifiers in `wrangler.jsonc` (D1 `database_id`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) are replaced with placeholders throughout the history, and author emails use the GitHub noreply address. To run your own instance, follow *First-time Cloudflare setup* below and put in your own values.
 
 ## How this was built
 
-Gloss was built end to end with AI coding agents (Claude Code). I set the product intent, made the decisions and reviewed the work. The agents wrote the specs, the plans, the code and the tests.
+Gloss was built end to end with AI coding agents (Claude Code and Codex). I set the product intent, made the decisions and reviewed the work. The agents wrote the specs, the plans, the code and the tests.
 
 1. **Specs.** [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [ARCHITECTURE_SPEC.md](ARCHITECTURE_SPEC.md) came out of a requirements conversation. The architecture spec marks which choices were mine ("owner's decision") and which the agent proposed for me to check ("my call, please check").
 2. **One plan per milestone.** v1 shipped as six milestones, M0–M5, from a skeleton behind Cloudflare Access to a full redesign. Each plan in [docs/superpowers/plans/](docs/superpowers/plans/) breaks a milestone into test-first tasks, and the redesign has its own design doc in [docs/superpowers/specs/](docs/superpowers/specs/).
-3. **Execution.** Each task went to a fresh subagent, then a review against the spec and plan, before the next task started. A whole-branch review closed the milestone, and its notes went into the next plan (see the end of the M2–M4 plans). Every commit carries a `Co-Authored-By: Claude` trailer.
+3. **Execution.** For v1, each task went to a fresh subagent, then a review against the spec and plan, before the next task started. A whole-branch review closed the milestone, and its notes went into the next plan (see the end of the M2–M4 plans). AI-authored commits credit the model in a `Co-Authored-By` trailer.
 
 The agent setup now lives in the repo: [AGENTS.md](AGENTS.md) holds the project rules (`CLAUDE.md` is a symlink to it). [.claude/](.claude/) has the skills (`new-feature`, `add-migration`, `verify`), a `gloss-reviewer` agent, and permission rules that block remote Cloudflare commands and pushes to `main`. These files were added after v1 to write down the workflow the app was built with, and they are what the next features use.
 
