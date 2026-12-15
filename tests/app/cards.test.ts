@@ -256,7 +256,7 @@ describe('varied prompt', () => {
 
   it('CardPrompt example variant shows only that example', () => {
     const w = mount(CardPrompt, {
-      props: { meaning: reluctantMeaning, word: target, hideHints: true, variant: { kind: 'example', text: 'She was ______ to leave.' } },
+      props: { meaning: reluctantMeaning, word: target, hideHints: true, variant: { kind: 'example', exampleIndex: 0, text: 'She was ______ to leave.' } },
     })
     expect(w.text()).toContain('She was ______ to leave.')
     expect(w.text()).not.toContain('unwilling')

@@ -16,12 +16,21 @@ describe('promptVariants', () => {
     expect(pickPrompt(m, forms, [], () => 0.99)).toEqual({ kind: 'description' })
   })
 
+  it('keeps the original index after filtering examples', () => {
+    const m = meaning({ description: 'move fast', examples: ['No match.', 'I run.', 'I ran.'] })
+    for (const index of [1, 2]) {
+      expect(pickPrompt(m, ['run', 'ran'], [], seq([0.9, index - 1]))).toEqual({
+        kind: 'example', text: 'I ______.', exampleIndex: index,
+      })
+    }
+  })
+
   it('offers each blanked example', () => {
     const m = meaning({ description: 'unwilling', examples: ['She was reluctant to go.', 'A Reluctant smile.'] })
     expect(promptVariants(m, forms, [])).toEqual([
       { kind: 'description' },
-      { kind: 'example', text: 'She was ______ to go.' },
-      { kind: 'example', text: 'A ______ smile.' },
+      { kind: 'example', exampleIndex: 0, text: 'She was ______ to go.' },
+      { kind: 'example', exampleIndex: 1, text: 'A ______ smile.' },
     ])
   })
 
@@ -46,7 +55,7 @@ describe('promptVariants', () => {
       description: 'unwilling',
       examples: ['Reluctantly, she was reluctant to go.', 'He was reluctant.'],
     })
-    expect(promptVariants(m, forms, [])).toEqual([{ kind: 'description' }, { kind: 'example', text: 'He was ______.' }])
+    expect(promptVariants(m, forms, [])).toEqual([{ kind: 'description' }, { kind: 'example', exampleIndex: 1, text: 'He was ______.' }])
     const run = meaning({ description: 'move fast', examples: ['I run daily; running helps.'] })
     expect(promptVariants(run, ['run'], [])).toEqual([{ kind: 'description' }])
     const look = meaning({ description: 'care for', examples: ["Look after it, she looks after him"] })
@@ -90,7 +99,7 @@ describe('pickPrompt', () => {
   })
 
   it('picks the example with a second rng call', () => {
-    expect(pickPrompt(m, forms, [], seq([0.5, 0.7]))).toEqual({ kind: 'example', text: '______ three' })
-    expect(pickPrompt(m, forms, [], seq([0.5, 0]))).toEqual({ kind: 'example', text: '______ one' })
+    expect(pickPrompt(m, forms, [], seq([0.5, 0.7]))).toEqual({ kind: 'example', exampleIndex: 2, text: '______ three' })
+    expect(pickPrompt(m, forms, [], seq([0.5, 0]))).toEqual({ kind: 'example', exampleIndex: 0, text: '______ one' })
   })
 })

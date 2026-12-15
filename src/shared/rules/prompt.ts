@@ -5,7 +5,7 @@ import { normalizeAnswer } from './normalize'
 
 export type PromptVariant =
   | { kind: 'description' }
-  | { kind: 'example'; text: string }
+  | { kind: 'example'; text: string; exampleIndex: number }
   | { kind: 'translation'; hints: string[] }
 
 const cleanHints = (desc: string) =>
@@ -32,7 +32,7 @@ export function promptVariants(meaning: Meaning, forms: string[], words: Word[])
   const needles = [...usable, ...heads]
   const leak = needles.length ? new RegExp(needles.map(formPattern).join('|'), 'iu') : null
   blankExamples(meaning.examples, forms).forEach((text, i) => {
-    if (text !== meaning.examples[i] && !leak?.test(text)) out.push({ kind: 'example', text })
+    if (text !== meaning.examples[i] && !leak?.test(text)) out.push({ kind: 'example', text, exampleIndex: i })
   })
 
   const hints = cleanHints(meaning.description)
