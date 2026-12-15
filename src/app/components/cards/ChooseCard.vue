@@ -4,17 +4,17 @@ import { acceptedForms, checkChoice } from '../../../shared/rules/check'
 import { chooseOptions } from '../../../shared/rules/choose'
 import { pickPrompt } from '../../../shared/rules/prompt'
 import type { PromptVariant } from '../../../shared/rules/prompt'
-import type { AnswerResult, Meaning, Word } from '../../../shared/types'
+import type { Meaning, Word } from '../../../shared/types'
+import { feedbackExample, type CardAnswer } from './answer'
 import CardPrompt from './CardPrompt.vue'
 
 const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number; varyPrompt?: boolean }>()
-const emit = defineEmits<{
-  answer: [{ mode: 'choose'; chosenWordId: number; usedHint: boolean; local: AnswerResult }]
-}>()
+const emit = defineEmits<{ answer: [CardAnswer] }>()
 
 const variant: PromptVariant = props.varyPrompt
   ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random)
   : { kind: 'description' }
+const example = feedbackExample(props.meaning, variant)
 const options = chooseOptions(props.meaning, props.words, props.rng ?? Math.random)
 if (!options) console.warn('ChooseCard: not enough words to build options')
 
@@ -28,6 +28,7 @@ function pick(id: number) {
   chosen.value = id
   emit('answer', {
     mode: 'choose',
+    example,
     chosenWordId: id,
     usedHint: usedHint.value,
     local: checkChoice(id, props.meaning),

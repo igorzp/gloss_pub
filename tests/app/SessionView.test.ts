@@ -171,7 +171,9 @@ describe('SessionView', () => {
     await button(w, 'Retry')!.trigger('click')
     await flushPromises()
     expect(postAnswer).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(postAnswer).mock.calls[1][0].id).toBe(vi.mocked(postAnswer).mock.calls[0][0].id)
+    expect(vi.mocked(postAnswer).mock.calls[0][0]).toStrictEqual({
+      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'write', rawAnswer: 'reluctant', usedHint: false,
+    })
     expect(vi.mocked(postAnswer).mock.calls[1][0]).toEqual(vi.mocked(postAnswer).mock.calls[0][0])
     expect(button(w, 'Retry')).toBeUndefined()
     expect(button(w, 'Next')!.attributes('disabled')).toBeUndefined()

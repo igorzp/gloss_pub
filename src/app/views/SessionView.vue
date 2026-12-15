@@ -19,17 +19,10 @@ import { useStudying } from '../chrome'
 import { progressLine } from '../progressLine'
 import type { AnswerInput, SummaryResponse } from '../../shared/api'
 import { addDays } from '../../shared/rules/dates'
-import type { CheckResult } from '../../shared/rules/check'
-import type { AnswerResult, Meaning, Word } from '../../shared/types'
+import { answerFeedback, type CardAnswer } from '../components/cards/answer'
+import type { Meaning, Word } from '../../shared/types'
 
-type ChoosePayload = { mode: 'choose'; chosenWordId: number; usedHint: boolean; local: AnswerResult }
-type WritePayload = { mode: 'write'; rawAnswer: string; usedHint: boolean; local: CheckResult }
-
-interface Feedback {
-  result: AnswerResult
-  usedHint: boolean
-  /** The accepted form the local check found the answer one edit away from, if it said almost. */
-  localAlmost: string | null
+interface Feedback extends ReturnType<typeof answerFeedback> {
   status: 'pending' | 'acked' | 'error' | 'stale'
   error: string
   /** The saved-progress note from `progressLine`, set once the save is acked. */
@@ -168,18 +161,16 @@ function idFor(key: string): string {
   return id
 }
 
-function onAnswer(payload: ChoosePayload | WritePayload) {
+function onAnswer(payload: CardAnswer) {
   const c = card.value
   if (!c || feedback.value) return
-  const local: AnswerResult = payload.mode === 'choose' ? payload.local : (payload.local.kind as AnswerResult)
-  const localAlmost = payload.mode === 'write' && payload.local.kind === 'almost' ? payload.local.expected : null
-  if (!c.graded) {
-    feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'acked', error: '', progress: null, slow: false }
-    return
+  feedback.value = {
+    ...answerFeedback(payload, wordsState.words),
+    status: c.graded ? 'pending' : 'acked', error: '', progress: null, slow: false,
   }
+  if (!c.graded) return
   anotherWord.value = false
-  feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'pending', error: '', progress: null, slow: false }
-  const { local: _local, ...rest } = payload
+  const { local: _local, example: _example, ...rest } = payload
   pendingInput = { id: idFor(c.key), date, meaningId: c.meaningId, ...rest }
   void send(c)
 }
@@ -326,7 +317,7 @@ watch(
             v-if="feedback"
             :result="feedback.result"
             :used-hint="feedback.usedHint"
-            :almost-form="feedback.localAlmost"
+            :almost-form="feedback.almostForm"
             :word="current.word"
             :note="note"
             :progress="feedback.progress"

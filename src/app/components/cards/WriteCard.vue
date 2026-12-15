@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { checkWritten } from '../../../shared/rules/check'
-import type { CheckResult } from '../../../shared/rules/check'
-import { acceptedForms } from '../../../shared/rules/check'
+import { checkWritten, acceptedForms } from '../../../shared/rules/check'
 import { writeHints } from '../../../shared/rules/hints'
 import { pickPrompt } from '../../../shared/rules/prompt'
 import type { PromptVariant } from '../../../shared/rules/prompt'
 import type { Meaning, Word } from '../../../shared/types'
+import { feedbackExample, type CardAnswer } from './answer'
 import CardPrompt from './CardPrompt.vue'
 
 const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number; varyPrompt?: boolean }>()
-const emit = defineEmits<{
-  answer: [{ mode: 'write'; rawAnswer: string; usedHint: boolean; local: CheckResult }]
-}>()
+const emit = defineEmits<{ answer: [CardAnswer] }>()
 
 const variant: PromptVariant = props.varyPrompt
   ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random)
   : { kind: 'description' }
+const example = feedbackExample(props.meaning, variant)
 const hints = computed(() => writeHints(props.word.text, props.meaning.description))
 // A translation prompt already shows the translation, so it isn't offered as a hint.
 const translationHint = computed(() => (variant.kind === 'translation' ? null : hints.value.translation))
@@ -38,6 +36,10 @@ const hintWord = computed(() => {
 
 function submit() {
   if (locked.value || empty.value) return
+  checkAnswer()
+}
+
+function checkAnswer() {
   const local = checkWritten(value.value, props.meaning, props.words)
   if (local.kind === 'another-word') {
     anotherWord.value = true
@@ -46,16 +48,14 @@ function submit() {
   }
   anotherWord.value = false
   locked.value = true
-  emit('answer', { mode: 'write', rawAnswer: value.value, usedHint: usedHint.value, local })
+  emit('answer', { mode: 'write', example, rawAnswer: value.value, usedHint: usedHint.value, local })
 }
 
 // Giving up is a wrong answer with nothing written; Enter on an empty field does not do it.
 function giveUp() {
   if (locked.value) return
-  anotherWord.value = false
-  locked.value = true
   value.value = ''
-  emit('answer', { mode: 'write', rawAnswer: '', usedHint: usedHint.value, local: checkWritten('', props.meaning, props.words) })
+  checkAnswer()
 }
 </script>
 
