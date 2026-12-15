@@ -103,3 +103,16 @@ describe('pickPrompt', () => {
     expect(pickPrompt(m, forms, [], seq([0.5, 0]))).toEqual({ kind: 'example', exampleIndex: 0, text: '______ one' })
   })
 })
+
+it('skips the previous kind only when another is eligible', () => {
+  const m = meaning({ wordId: 1, description: 'unwilling [неохочий]', examples: ['reluctant one', 'reluctant two'] })
+  expect(pickPrompt(m, forms, [], seq([0, 0]), 'description')).toMatchObject({ kind: 'example', exampleIndex: 0 })
+  expect(pickPrompt(m, forms, [], seq([0.49, 0.9]), 'description')).toMatchObject({ kind: 'example', exampleIndex: 1 })
+  expect(pickPrompt(m, forms, [], seq([0.5, 0]), 'description').kind).toBe('translation')
+  const two = { ...m, examples: [] }
+  expect(pickPrompt(two, forms, [], () => 0, 'description').kind).toBe('translation')
+  expect(pickPrompt(two, forms, [], () => 0.9, 'translation').kind).toBe('description')
+  const other = word('loath', [meaning({ wordId: 2, description: 'also [неохочий]' })])
+  expect(pickPrompt(two, forms, [other], () => 0.9, 'description').kind).toBe('description')
+  expect(pickPrompt(m, forms, [other], () => 0.9, 'translation').kind).toBe('example')
+})

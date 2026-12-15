@@ -51,10 +51,13 @@ export function promptVariants(meaning: Meaning, forms: string[], words: Word[])
 
 const pickIndex = (n: number, rng: () => number) => Math.min(n - 1, Math.floor(rng() * n))
 
-/** Picks a kind uniformly among those available, then an example uniformly if the kind is example. */
-export function pickPrompt(meaning: Meaning, forms: string[], words: Word[], rng: () => number): PromptVariant {
+export type PromptKind = PromptVariant['kind']
+
+/** Draw uniformly by kind, avoiding the previous kind when possible, then uniformly by example. */
+export function pickPrompt(meaning: Meaning, forms: string[], words: Word[], rng: () => number, previousPromptKind?: PromptKind | null): PromptVariant {
   const variants = promptVariants(meaning, forms, words)
-  const kinds = [...new Set(variants.map((v) => v.kind))]
+  const available = [...new Set(variants.map((v) => v.kind))]
+  const kinds = available.length > 1 ? available.filter((k) => k !== previousPromptKind) : available
   const kind = kinds[pickIndex(kinds.length, rng)]
   const ofKind = variants.filter((v) => v.kind === kind)
   return ofKind.length === 1 ? ofKind[0] : ofKind[pickIndex(ofKind.length, rng)]
