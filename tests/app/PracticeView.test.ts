@@ -293,6 +293,7 @@ describe('PracticeView', () => {
     await click(w, 'Known')
     await click(w, 'Write')
     await click(w, 'Start practice')
+    expect(w.findComponent(WriteCard).props('previousPromptKind')).toBeUndefined()
     expect(w.text()).toContain('She was ______.')
     expect(w.text()).not.toContain('unwilling')
     expect(w.text()).not.toContain(m.examples[1])

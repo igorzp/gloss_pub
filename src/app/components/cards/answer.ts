@@ -1,8 +1,8 @@
 import type { CheckResult } from '../../../shared/rules/check'
-import type { PromptVariant } from '../../../shared/rules/prompt'
+import type { PromptKind, PromptVariant } from '../../../shared/rules/prompt'
 import type { AnswerResult, Meaning, Word } from '../../../shared/types'
 
-export type CardAnswer = { usedHint: boolean; example: string | null } & (
+export type CardAnswer = { promptKind: PromptKind; usedHint: boolean; example: string | null } & (
   | { mode: 'choose'; chosenWordId: number; local: AnswerResult }
   | { mode: 'write'; rawAnswer: string; local: Exclude<CheckResult, { kind: 'another-word' }> }
 )

@@ -126,7 +126,7 @@ describe('SessionView', () => {
     await flushPromises()
     expect(postAnswer).toHaveBeenCalledTimes(1)
     expect(postAnswer).toHaveBeenCalledWith({
-      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'choose', chosenWordId: 1, usedHint: false,
+      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'choose', chosenWordId: 1, usedHint: false, promptKind: 'description',
     })
     expect(w.text()).toContain('✅ Correct')
     expect(button(w, 'Next')!.attributes('disabled')).toBeDefined()
@@ -187,7 +187,7 @@ describe('SessionView', () => {
     await flushPromises()
     expect(postAnswer).toHaveBeenCalledTimes(2)
     expect(vi.mocked(postAnswer).mock.calls[0][0]).toStrictEqual({
-      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'write', rawAnswer: 'reluctant', usedHint: false,
+      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'write', rawAnswer: 'reluctant', usedHint: false, promptKind: 'description',
     })
     expect(vi.mocked(postAnswer).mock.calls[1][0]).toEqual(vi.mocked(postAnswer).mock.calls[0][0])
     expect(button(w, 'Retry')).toBeUndefined()
@@ -256,6 +256,50 @@ describe('SessionView edge cases', () => {
 })
 
 describe('SessionView fix round 1', () => {
+  it('rotates on resume and keeps the same example through retries', async () => {
+    const settings = { ...wordsState.settings!, varyPrompt: true }
+    const updated = [{ ...words[0], meanings: [{ ...m1, examples: ['A reluctant smile.', 'She was reluctant.'] }] }, ...words.slice(1)]
+    wordsState.words = updated
+    wordsState.settings = settings
+    vi.mocked(wordsApi.getBootstrap).mockResolvedValue({ words: updated, settings })
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { previousPromptKind: 'description' }), item(2)]))
+    vi.mocked(postAnswer)
+      .mockRejectedValueOnce(new ApiError('http', 409, { error: 'another_word', wordId: 2 }))
+      .mockRejectedValueOnce(new ApiError('network'))
+      .mockResolvedValueOnce(answer('correct'))
+    const rng = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { w } = await mountView()
+    expect(w.get('.example-prompt').text()).toBe('A ______ smile.')
+    rng.mockReturnValue(0.99)
+    await w.get('.hint-btn').trigger('click')
+    await write(w, 'unknown')
+    expect(w.get('.hint-word').text()).toContain('Starts with')
+    expect(w.get('.example-prompt').text()).toBe('A ______ smile.')
+    await write(w, 'reluctant')
+    await button(w, 'Retry')!.trigger('click')
+    await flushPromises()
+    const inputs = vi.mocked(postAnswer).mock.calls.map(([input]) => input)
+    expect(inputs.map(i => [i.id, i.promptKind])).toEqual(Array(3).fill(['uuid-1', 'example']))
+    expect(inputs[1].usedHint).toBe(true)
+    expect(inputs[2]).toEqual(inputs[1])
+    await next(w)
+    expect(w.get('.description').text()).toBe('meaning of eager')
+  })
+
+  it('rotates a Choose prompt and posts the displayed kind', async () => {
+    wordsState.settings!.varyPrompt = true
+    wordsState.words = [{ ...words[0], meanings: [{ ...m1, description: 'unwilling [неохочий]' }] }, ...words.slice(1)]
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    vi.mocked(getToday).mockResolvedValue(today([item(1, { mode: 'choose', previousPromptKind: 'description' })]))
+    vi.mocked(postAnswer).mockResolvedValue(answer('correct'))
+    const { w } = await mountView()
+    expect(w.get('.translation-prompt').text()).toBe('неохочий')
+    await button(w, 'reluctant')!.trigger('click')
+    expect(postAnswer).toHaveBeenCalledWith({
+      id: 'uuid-1', date: '2026-10-17', meaningId: 10, mode: 'choose', chosenWordId: 1, usedHint: false, promptKind: 'translation',
+    })
+  })
+
   it('lets the user answer again after a server another_word, reusing the id', async () => {
     vi.mocked(getToday).mockResolvedValue(today([item(1), item(2)]))
     vi.mocked(postAnswer)

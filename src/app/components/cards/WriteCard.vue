@@ -3,16 +3,23 @@ import { computed, ref } from 'vue'
 import { checkWritten, acceptedForms } from '../../../shared/rules/check'
 import { writeHints } from '../../../shared/rules/hints'
 import { pickPrompt } from '../../../shared/rules/prompt'
-import type { PromptVariant } from '../../../shared/rules/prompt'
+import type { PromptKind, PromptVariant } from '../../../shared/rules/prompt'
 import type { Meaning, Word } from '../../../shared/types'
 import { feedbackExample, type CardAnswer } from './answer'
 import CardPrompt from './CardPrompt.vue'
 
-const props = defineProps<{ meaning: Meaning; word: Word; words: Word[]; rng?: () => number; varyPrompt?: boolean }>()
+const props = defineProps<{
+  meaning: Meaning
+  word: Word
+  words: Word[]
+  rng?: () => number
+  varyPrompt?: boolean
+  previousPromptKind?: PromptKind | null
+}>()
 const emit = defineEmits<{ answer: [CardAnswer] }>()
 
 const variant: PromptVariant = props.varyPrompt
-  ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random)
+  ? pickPrompt(props.meaning, acceptedForms(props.word), props.words, props.rng ?? Math.random, props.previousPromptKind)
   : { kind: 'description' }
 const example = feedbackExample(props.meaning, variant)
 const hints = computed(() => writeHints(props.word.text, props.meaning.description))
@@ -39,16 +46,20 @@ function submit() {
   checkAnswer()
 }
 
+// Keep the mounted prompt and hint state for both local and server retries.
+function retryAnotherWord() {
+  locked.value = false
+  anotherWord.value = true
+  value.value = ''
+}
+defineExpose({ retryAnotherWord })
+
 function checkAnswer() {
   const local = checkWritten(value.value, props.meaning, props.words)
-  if (local.kind === 'another-word') {
-    anotherWord.value = true
-    value.value = ''
-    return
-  }
+  if (local.kind === 'another-word') return retryAnotherWord()
   anotherWord.value = false
   locked.value = true
-  emit('answer', { mode: 'write', example, rawAnswer: value.value, usedHint: usedHint.value, local })
+  emit('answer', { mode: 'write', promptKind: variant.kind, example, rawAnswer: value.value, usedHint: usedHint.value, local })
 }
 
 // Giving up is a wrong answer with nothing written; Enter on an empty field does not do it.

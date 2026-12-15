@@ -103,7 +103,7 @@ Every card has a **🔊 button** that pronounces the word with the device's buil
 
 ### Prompt
 
-With **Vary the card prompt** on (the default), each Choose and Write card shows **one** prompt, picked at random from the ones the meaning has:
+With **Vary the card prompt** on (the default), each Choose and Write card shows **one** eligible prompt:
 
 | Prompt | Available when | The card shows |
 |---|---|---|
@@ -111,15 +111,16 @@ With **Vary the card prompt** on (the default), each Choose and Write card shows
 | **Example** | the meaning has an example the word can be blanked in | that one example, word blanked |
 | **Translation** | the description has a translation hint | only the translation hint(s) |
 
-- Each prompt type has the same chance, however many examples there are.
+- In a daily session, skip the type shown on the last daily answer for this meaning if another type is available. This works across devices and changes between Choose and Write. Wrong and hinted answers also record the type. An unanswered card leaves no history.
+- Pick uniformly among the remaining types, however many examples there are. With no known history or in free practice, pick from all eligible types. An “Another word” retry keeps the same prompt.
 - An example is never used as a prompt if it would still show the word: the word can't be blanked in it (an irregular form not listed in **Also accept**), or a form is left inside a longer word ("Reluctantly", "running", or "looks after" for *look after*).
 - A translation is never used as a prompt if another word in your list has the same translation hint, or if a hint is the word itself.
 - A correct answer counts the same with every prompt. A translation-only card counts too: the translation is the prompt, not a hint.
 - On a translation-only Write card, the translation hint isn't offered, so there are 2 hints.
-- A card asked again at the end of a session gets a new pick.
+- A card asked again at the end of a session gets an independent pick and leaves daily history unchanged.
 - Flashcards always show the full card.
 
-With the setting off, every Choose and Write card shows the description and all examples.
+With the setting off, every Choose and Write card shows the description and all examples. Daily answers record the description type.
 
 ### Answer feedback
 

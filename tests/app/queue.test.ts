@@ -108,3 +108,13 @@ describe('meaningNote', () => {
     expect(meaningNote(word(2, 'cat'), 1)).toBeNull()
   })
 })
+
+it('only graded cards inherit history, including Choose falling back to Write', () => {
+  const intro = { ...item(1, 1, 1, 'intro', 'choose'), previousPromptKind: 'translation' as const }
+  for (const words of [five(), five().slice(0, 2)]) {
+    const cards = buildQueue([intro], words)
+    expect(cards[0].previousPromptKind).toBeUndefined()
+    expect(cards[1].previousPromptKind).toBe('translation')
+    expect(requeueWrong(cards, cards[1])[2].previousPromptKind).toBeUndefined()
+  }
+})

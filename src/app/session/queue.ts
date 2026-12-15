@@ -3,7 +3,7 @@ import type { TodayItem } from '../../shared/api'
 import type { Word } from '../../shared/types'
 
 export type Step = 'flashcard' | 'choose' | 'write'
-export interface SessionCard { key: string; meaningId: number; wordId: number; step: Step; graded: boolean; practice: boolean }
+export interface SessionCard { key: string; meaningId: number; wordId: number; step: Step; graded: boolean; practice: boolean; previousPromptKind?: TodayItem['previousPromptKind'] }
 
 export function buildQueue(items: TodayItem[], words: Word[]): SessionCard[] {
   const known = new Set(words.flatMap((w) => w.meanings.map((m) => m.id)))
@@ -17,7 +17,7 @@ export function buildQueue(items: TodayItem[], words: Word[]): SessionCard[] {
     if (it.kind === 'intro') {
       cards.push({ ...base, key: `${it.position}:flashcard`, step: 'flashcard', graded: false })
     }
-    cards.push({ ...base, key: `${it.position}:${step}`, step, graded: true })
+    cards.push({ ...base, key: `${it.position}:${step}`, step, graded: true, previousPromptKind: it.previousPromptKind })
   }
   return cards
 }
@@ -29,7 +29,7 @@ export function buildQueue(items: TodayItem[], words: Word[]): SessionCard[] {
  */
 export function requeueWrong(queue: SessionCard[], card: SessionCard): SessionCard[] {
   if (!card.graded) return queue
-  const practice: SessionCard = { ...card, key: card.key + ':practice', graded: false, practice: true }
+  const practice: SessionCard = { ...card, previousPromptKind: undefined, key: card.key + ':practice', graded: false, practice: true }
   const from = queue.findIndex((c) => c.key === card.key) + 2
   const fits = (i: number) => queue[i - 1]?.wordId !== card.wordId && queue[i]?.wordId !== card.wordId
   let at = queue.length

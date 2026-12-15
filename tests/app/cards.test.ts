@@ -97,7 +97,7 @@ describe('ChooseCard', () => {
     expect(texts).toContain('reluctant')
     await opts[texts.indexOf('reluctant')].trigger('click')
     expect(w.emitted('answer')![0][0]).toEqual({
-      mode: 'choose', chosenWordId: 1, example: reluctantMeaning.examples[0], usedHint: false, local: 'correct',
+      mode: 'choose', chosenWordId: 1, promptKind: 'description', example: reluctantMeaning.examples[0], usedHint: false, local: 'correct',
     })
     await opts[texts.indexOf('reluctant')].trigger('click')
     await opts[texts.indexOf('reluctant')].element.dispatchEvent(new Event('click'))
@@ -223,7 +223,7 @@ describe('WriteCard', () => {
     await w.get('.check-btn').trigger('click')
     const e = w.emitted('answer')!
     expect(e).toHaveLength(1)
-    expect(e[0][0]).toMatchObject({ mode: 'write', example: reluctantMeaning.examples[0], rawAnswer: '', usedHint: false, local: { kind: 'wrong', expected: 'reluctant' } })
+    expect(e[0][0]).toMatchObject({ mode: 'write', promptKind: 'description', example: reluctantMeaning.examples[0], rawAnswer: '', usedHint: false, local: { kind: 'wrong', expected: 'reluctant' } })
     expect(w.get('input').attributes('readonly')).toBeDefined()
     expect(w.get('.check-btn').attributes('disabled')).toBeDefined()
   })
@@ -296,7 +296,7 @@ describe('varied prompt', () => {
     await write.get('input').setValue('run')
     await write.get('form').trigger('submit')
     for (const card of [choose, write]) {
-      expect(card.emitted('answer')![0][0]).toMatchObject({ example: 'I RAN.' })
+      expect(card.emitted('answer')![0][0]).toMatchObject({ promptKind: 'example', example: 'I RAN.' })
     }
   })
 
@@ -311,7 +311,7 @@ describe('varied prompt', () => {
     expect(w.get('.translation-prompt').text()).toBe('неохочий')
     await w.get('input').setValue('reluctant')
     await w.get('form').trigger('submit')
-    expect(w.emitted('answer')![0][0]).toMatchObject({ example: reluctantMeaning.examples[0], usedHint: false, local: { kind: 'correct' } })
+    expect(w.emitted('answer')![0][0]).toMatchObject({ promptKind: 'translation', example: reluctantMeaning.examples[0], usedHint: false, local: { kind: 'correct' } })
 
     const h = mount(WriteCard, { props: { ...base, varyPrompt: true, rng: asTranslation } })
     const hint = () => h.get('.hint-btn')
