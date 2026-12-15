@@ -37,11 +37,12 @@ Before saying work is done, run test, typecheck and build, and report the real o
 
 ## Hard limits
 
-- Never run remote Cloudflare commands: no `wrangler deploy`, no `--remote`, no `d1 create`. The owner manages the Cloudflare account. Agents only write the values the owner hands back into `wrangler.jsonc`.
+- Agents may run any task-relevant read-only Cloudflare command without asking, including authenticated `cf`, Wrangler and API reads, live logs, analytics, deployment history and read-only D1 queries. Use the intended account and resource. Minimize data collected and keep credentials, raw events and private app data out of output and Git.
+- Require explicit owner approval for each Cloudflare change before execution. Identify the target, operation and impact. Approval covers only the specified action or expressly approved batch. This includes deploys, rollbacks, migrations, writes, configuration, secrets and access changes. Inspect the full command, payload, SQL, scripts and chained operations for side effects. If uncertain, check help or schema first and ask before proceeding if still unclear. Never infer write approval from authentication, a diagnostic request or a tool permission. Only put owner-supplied values in `wrangler.jsonc`.
 - No cloud previews. Previews are local only.
 - Work on `development`. Commit when a task is done, push only when asked, and never push to `main`. The owner merges `development` → `main` by PR, and Workers Builds deploys `main`.
 
-[.claude/settings.json](.claude/settings.json) blocks the main forms of these commands. Anything it misses still falls under these rules.
+[.claude/settings.json](.claude/settings.json) adds prompts for common Cloudflare changes and blocks pushes to main. These rules apply even when tools do not prompt. Sandbox permissions may still require a prompt for reads.
 
 ## Workflow
 

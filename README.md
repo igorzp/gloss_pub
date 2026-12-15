@@ -14,7 +14,7 @@ Gloss was built end to end with AI coding agents (Claude Code and Codex). I set 
 2. **One plan per milestone.** v1 shipped as six milestones, M0–M5, from a skeleton behind Cloudflare Access to a full redesign. Each plan in [docs/superpowers/plans/](docs/superpowers/plans/) breaks a milestone into test-first tasks, and the redesign has its own design doc in [docs/superpowers/specs/](docs/superpowers/specs/).
 3. **Execution.** For v1, each task went to a fresh subagent, then a review against the spec and plan, before the next task started. A whole-branch review closed the milestone, and its notes went into the next plan (see the end of the M2–M4 plans). AI-authored commits credit the model in a `Co-Authored-By` trailer.
 
-The agent setup now lives in the repo: [AGENTS.md](AGENTS.md) holds the project rules (`CLAUDE.md` is a symlink to it). [.claude/](.claude/) has the skills (`new-feature`, `add-migration`, `verify`), a `gloss-reviewer` agent, and permission rules that block remote Cloudflare commands and pushes to `main`. These files were added after v1 to write down the workflow the app was built with, and they are what the next features use.
+[AGENTS.md](AGENTS.md) holds the project rules (`CLAUDE.md` is a symlink to it). [.claude/](.claude/) has the workflow skills, reviewer and permission settings. The [observability skill](.agents/skills/gloss-observability/SKILL.md) can use authenticated Cloudflare tools for read-only investigations. Cloudflare changes require explicit owner approval. Cloud previews and agent pushes to `main` remain prohibited.
 
 ## Local development
 

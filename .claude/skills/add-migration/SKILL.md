@@ -30,4 +30,4 @@ npm test
 npx wrangler d1 migrations apply gloss-prod --local
 ```
 
-Never run `--remote`. Production migrations run in the Workers Builds deploy step after the owner merges to `main`.
+Production migrations normally run in Workers Builds after the owner merges to `main`. Remote inspection is allowed. Applying remote migrations directly requires explicit owner approval for that database and migration set.

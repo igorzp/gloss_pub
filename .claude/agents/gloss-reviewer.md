@@ -14,6 +14,6 @@ Check, in this order:
 2. **Layering:** SQL outside `src/worker/repositories/`, business rules in routes, I/O or unseeded time or randomness in `src/shared/rules/`, multi-write use cases not combined in one `batch()`.
 3. **Migrations:** anything that renames, drops or edits a committed migration. New tables missing from the test reset in `tests/worker/setup.ts`.
 4. **Tests:** behaviour changes without a test at the right level (`tests/shared`, `tests/worker`, `tests/app`), and tests that can't fail.
-5. **Hard limits:** remote wrangler commands, `wrangler.jsonc` changes the owner didn't supply, anything aimed at `main`.
+5. **Hard limits:** flag Cloudflare changes without explicit owner approval, cloud previews, unsupplied `wrangler.jsonc` values and pushes to `main`. Read-only Cloudflare commands are permitted.
 
 Report findings grouped as **Critical**, **Important** and **Minor**. For each finding give `file:line`, what is wrong, a concrete case that breaks it, and a suggested fix. End with a one-line verdict. If you find nothing, say so plainly and don't invent findings.
