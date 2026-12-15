@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers'
+import { vi } from 'vitest'
+import { WordRepository } from '../../src/worker/repositories/words'
 import { createApp } from '../../src/worker/app'
 import type { Env } from '../../src/worker/env'
 import { makeKeys, sign } from './helpers'
@@ -174,6 +176,25 @@ describe('session api', () => {
     expect(r.body).toEqual({ error: 'another_word', wordId: table.id })
     const today = await call('GET', '/api/today')
     expect(today.body.items.find((it: any) => it.meaningId === apple.meanings[0].id).answered).toBe(false)
+  })
+
+  it.each(['Apple', 'Table', ''])('Choose logs the selected spelling "%s" without listing words', async (text) => {
+    const { call, seed } = await setup()
+    const words = await seed('Apple', 'Table', 'Chair', 'House')
+    await call('POST', '/api/today/start')
+    const body = choose(words[0].meanings[0].id, words.find(w => w.text === text)?.id ?? 999999)
+    const list = vi.spyOn(WordRepository.prototype, 'listAll')
+    try {
+      const response = await call('POST', '/api/answers', body)
+      expect(response.status).toBe(200)
+      expect(response.body.result).toBe(text === 'Apple' ? 'correct' : 'wrong')
+      expect(await call('POST', '/api/answers', body)).toEqual(response)
+      expect(list).not.toHaveBeenCalled()
+      const log = await testEnv.DB.prepare('SELECT raw_answer FROM answers').all()
+      expect(log.results).toEqual([{ raw_answer: text }])
+    } finally {
+      list.mockRestore()
+    }
   })
 
   it('answer choose wrong', async () => {
