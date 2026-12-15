@@ -1,3 +1,4 @@
+import type { PromptKind } from '../../shared/rules/prompt'
 import type { TodayItem } from '../../shared/api'
 import type { PlanItemKind } from '../../shared/rules/plan'
 import type { CardMode, LocalDate } from '../../shared/types'
@@ -9,10 +10,11 @@ interface PlanRow {
   kind: string
   mode: string
   answered_at: string | null
+  previous_prompt_kind?: PromptKind | null
 }
 
-const SELECT_ITEMS = `SELECT p.position, p.meaning_id, m.word_id, p.kind, p.mode, p.answered_at
-  FROM daily_plans p JOIN meanings m ON m.id = p.meaning_id`
+const ITEM_COLUMNS = 'p.position, p.meaning_id, m.word_id, p.kind, p.mode, p.answered_at'
+const ITEM_TABLES = 'daily_plans p JOIN meanings m ON m.id = p.meaning_id'
 
 function rowToItem(r: PlanRow): TodayItem {
   return {
@@ -30,15 +32,21 @@ export class PlanRepository {
 
   async findByDate(date: LocalDate): Promise<TodayItem[] | null> {
     const { results } = await this.db
-      .prepare(`${SELECT_ITEMS} WHERE p.local_date = ? ORDER BY p.position`)
+      .prepare(
+        `SELECT ${ITEM_COLUMNS},
+           (SELECT a.prompt_kind FROM answers a
+            WHERE a.meaning_id = p.meaning_id AND a.local_date < p.local_date
+            ORDER BY a.local_date DESC LIMIT 1) AS previous_prompt_kind
+         FROM ${ITEM_TABLES} WHERE p.local_date = ? ORDER BY p.position`,
+      )
       .bind(date)
       .all<PlanRow>()
-    return results.length === 0 ? null : results.map(rowToItem)
+    return results.length === 0 ? null : results.map(r => ({ ...rowToItem(r), previousPromptKind: r.previous_prompt_kind ?? null }))
   }
 
   async findItem(date: LocalDate, meaningId: number): Promise<(TodayItem & { answeredAt: string | null }) | null> {
     const row = await this.db
-      .prepare(`${SELECT_ITEMS} WHERE p.local_date = ? AND p.meaning_id = ?`)
+      .prepare(`SELECT ${ITEM_COLUMNS} FROM ${ITEM_TABLES} WHERE p.local_date = ? AND p.meaning_id = ?`)
       .bind(date, meaningId)
       .first<PlanRow>()
     return row ? { ...rowToItem(row), answeredAt: row.answered_at } : null

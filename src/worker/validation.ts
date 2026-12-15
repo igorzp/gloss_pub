@@ -35,6 +35,7 @@ export const settingsSchema = z.object({
 })
 
 const answerBase = {
+  promptKind: z.enum(['description', 'example', 'translation']).optional(),
   id: z.uuid(),
   date: z.string().refine(isLocalDate, 'must be a YYYY-MM-DD date'),
   meaningId: z.number().int().positive(),

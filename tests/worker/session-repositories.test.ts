@@ -219,3 +219,16 @@ describe('AnswerRepository', () => {
     expect(await answers.summaryForDate(date)).toEqual({ counts: { correct: 0, hinted: 0, wrong: 0, almost: 0 }, transitions: [] })
   })
 })
+
+it('uses only the latest earlier session for this meaning, including unknown kinds', async () => {
+  const { meanings: [a, b] } = await addWord('Bank', 'bank', [mi('river'), mi('money')])
+  const base = { mode: 'write', rawAnswer: 'bank', result: 'correct', usedHint: false, counted: true, transition: null, createdAt: t } as const
+  await db.batch([
+    ...plans.insertItemStmts(date, [a!, b!].map(m => ({ meaningId: m.id, kind: 'learning', mode: 'write' }))),
+    ...[a!, b!].map(m => answers.insertStmt({ ...base, meaningId: m.id, id: String(m.id), localDate: '2026-10-14', promptKind: 'description' })),
+    answers.insertStmt({ ...base, meaningId: a!.id, id: 'old', localDate: '2026-10-15', promptKind: 'translation' }),
+    answers.insertStmt({ ...base, meaningId: b!.id, id: 'legacy', localDate: '2026-10-16' }),
+    ...[date, '2026-10-18'].map(d => answers.insertStmt({ ...base, meaningId: a!.id, id: d, localDate: d, promptKind: 'example' })),
+  ])
+  expect((await plans.findByDate(date))?.map(i => i.previousPromptKind)).toEqual(['translation', null])
+})

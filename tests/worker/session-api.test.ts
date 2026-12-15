@@ -444,3 +444,31 @@ describe('session api', () => {
     expect(r.body.counts).toEqual({ correct: 1, hinted: 1, wrong: 0, almost: 0 })
   })
 })
+
+it('returns the last daily prompt on start and resume without changing it on replay', async () => {
+  const { call, seed, headers } = await setup()
+  const [a, b, c] = await seed('Apple', 'Table', 'Chair', 'Desk')
+  await call('POST', '/api/today/start')
+  const choice = choose(a.meanings[0].id, b.id, { promptKind: 'example' })
+  expect((await call('POST', '/api/answers', choice)).body.result).toBe('wrong')
+  expect((await call('POST', '/api/answers', { ...choice, promptKind: 'description' })).status).toBe(200)
+  expect((await call('POST', '/api/answers', write(b.meanings[0].id, 'table', { usedHint: true, promptKind: 'translation' }))).body.counted).toBe(false)
+  expect((await call('POST', '/api/answers', write(c.meanings[0].id, 'chair'))).status).toBe(200)
+  const tomorrow = { ...headers, 'X-Local-Date': '2026-10-18' }
+  const start = await call('POST', '/api/today/start', undefined, tomorrow)
+  expect(start.body.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ wordId: a.id, previousPromptKind: 'example' }),
+    expect.objectContaining({ wordId: b.id, previousPromptKind: 'translation' }),
+    expect.objectContaining({ wordId: c.id, previousPromptKind: null }),
+  ]))
+  expect((await call('GET', '/api/today', undefined, tomorrow)).body.items).toEqual(start.body.items)
+})
+
+it('rejects unknown prompt types before recording an answer', async () => {
+  const { call, seed } = await setup()
+  const [a] = await seed('Apple')
+  await call('POST', '/api/today/start')
+  const input = write(a.meanings[0].id, 'apple')
+  expect((await call('POST', '/api/answers', { ...input, promptKind: 'other' })).status).toBe(400)
+  expect((await call('POST', '/api/answers', { ...input, promptKind: 'description' })).status).toBe(200)
+})

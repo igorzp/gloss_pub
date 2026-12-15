@@ -136,6 +136,7 @@ export class SessionService {
           meaningId: input.meaningId,
           localDate: input.date,
           mode: input.mode,
+          promptKind: input.promptKind,
           rawAnswer,
           result,
           usedHint: input.usedHint,
