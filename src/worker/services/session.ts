@@ -115,7 +115,10 @@ export class SessionService {
     let rawAnswer: string
     if (input.mode === 'write') {
       rawAnswer = input.rawAnswer ?? ''
-      const check = checkWritten(rawAnswer, meaning, await this.words.listAll())
+      const target = await this.words.findById(meaning.wordId)
+      const match = target && checkWritten(rawAnswer, meaning, [target])
+      // Only an exact match is final. Another saved word takes precedence over a typo.
+      const check = match?.kind === 'correct' ? match : checkWritten(rawAnswer, meaning, await this.words.listAll())
       if (check.kind === 'another-word') return { ok: false, error: 'another_word', wordId: check.wordId }
       result = toAnswerResult(check)!
     } else {

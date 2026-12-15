@@ -47,6 +47,10 @@ it('measures vocabulary reads for 5,000 meanings', async () => {
       if (i >= 2) samples.push(elapsed)
     }
     expect(reads.size).toBe(1)
+    if (scenario !== 'miss') {
+      expect([...reads][0]).toBeGreaterThan(0)
+      expect([...reads][0]).toBeLessThanOrEqual(scenario === 'choose' ? 1 : 4)
+    }
     console.log(scenario, 'rows read', [...reads][0], 'median ms', samples.sort((a, b) => a - b)[4])
   }
 }, 30000)

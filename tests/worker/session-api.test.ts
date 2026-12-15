@@ -144,6 +144,45 @@ describe('session api', () => {
     expect(r.body.streak).toBe(1)
   })
 
+  it.each(['To   RUNS', 'runs'])('Write accepts the sibling form "%s" without listing words', async (raw) => {
+    const { call, seed } = await setup()
+    const created = await call('POST', '/api/words', {
+      text: 'run',
+      meanings: [
+        { partOfSpeech: 'verb', description: 'move quickly', examples: [], alsoAccept: [] },
+        { partOfSpeech: 'noun', description: 'a jog', examples: [], alsoAccept: ['runs'] },
+      ],
+    })
+    const [verb, noun] = created.body.word.meanings
+    await seed('runs')
+    await call('POST', '/api/today/start')
+    const list = vi.spyOn(WordRepository.prototype, 'listAll')
+    try {
+      const r = await call('POST', '/api/answers', write(verb.id, raw))
+      expect(r.body.result).toBe('correct')
+      expect(list).not.toHaveBeenCalled()
+      expect(await testEnv.DB.prepare('SELECT raw_answer FROM answers').first('raw_answer')).toBe(raw)
+    } finally {
+      list.mockRestore()
+    }
+    const r = await call('POST', '/api/answers', write(noun.id, 'To   RUNS'))
+    expect(r.body.result).toBe('wrong')
+  })
+
+  it('Write prioritizes another saved word over Almost and allows retry with the same ID', async () => {
+    const { call, seed } = await setup()
+    const [plane, plant] = await seed('plane', 'plant')
+    await call('POST', '/api/today/start')
+    const body = write(plane.meanings[0].id, 'plant')
+    expect(await call('POST', '/api/answers', body)).toEqual({
+      status: 409, body: { error: 'another_word', wordId: plant.id },
+    })
+    expect(await testEnv.DB.prepare('SELECT COUNT(*) AS n FROM answers').first('n')).toBe(0)
+    const retry = await call('POST', '/api/answers', { ...body, rawAnswer: 'plane' })
+    expect(retry.body.result).toBe('correct')
+    expect(retry.body.meaning.progress.levelCorrect).toBe(1)
+  })
+
   it('answer write correct', async () => {
     const { call, seed } = await setup()
     const [apple] = await seed('Apple', 'Table')
