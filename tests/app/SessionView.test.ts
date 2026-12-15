@@ -144,6 +144,18 @@ describe('SessionView', () => {
     expect(w.find('input[aria-label="Your answer"]').exists()).toBe(true)
   })
 
+  it('shows the typo until the final grade changes to correct', async () => {
+    vi.mocked(getToday).mockResolvedValue(today([item(1)]))
+    const d = deferred<AnswerResponse>()
+    vi.mocked(postAnswer).mockReturnValue(d.promise)
+    const { w } = await mountView()
+    await write(w, 'reluctent')
+    expect(w.get('.back').text()).toContain('Your answer was “reluctent”')
+    d.resolve(answer('correct'))
+    await flushPromises()
+    expect(w.get('.back').text()).not.toContain('Your answer')
+  })
+
   it('re-queues a wrong graded answer as practice that is not posted', async () => {
     vi.mocked(getToday).mockResolvedValue(today([item(1)]))
     vi.mocked(postAnswer).mockResolvedValue(answer('wrong'))
@@ -154,7 +166,10 @@ describe('SessionView', () => {
     await next(w)
     expect(position(w)).toBe('2 of 2')
     expect(modeLabel(w)).toBe('Write · practice')
-    await write(w, 'zzzz')
+    expect(w.find('.back').exists()).toBe(false)
+    await w.get('.check-btn').trigger('click')
+    expect(w.get('.back').text()).toContain('meaning of reluctant')
+    expect(w.get('.back').text()).not.toContain('Your answer')
     expect(w.text()).toContain('The answer is "reluctant"')
     expect(postAnswer).toHaveBeenCalledTimes(1)
     await next(w)
@@ -185,6 +200,7 @@ describe('SessionView', () => {
     const { w } = await mountView()
     await write(w, 'reluctant')
     expect(w.text()).toContain('Almost — it\'s spelled "reluctant"')
+    expect(w.get('.back').text()).toContain('Your answer was “reluctant”')
     expect(w.text()).not.toContain('✅ Correct')
   })
 
@@ -250,6 +266,7 @@ describe('SessionView fix round 1', () => {
     expect(w.text()).toContain("That's another word from your list. Which one is it?")
     expect(position(w)).toBe('1 of 2')
     expect(button(w, 'Next')).toBeUndefined()
+    expect(w.find('.back').exists()).toBe(false)
     expect(wordsApi.getBootstrap).toHaveBeenCalledTimes(1)
     const input = w.get('input[aria-label="Your answer"]')
     expect(input.attributes('readonly')).toBeUndefined()

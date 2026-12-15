@@ -75,11 +75,11 @@ A **"+ Add another meaning"** button adds another meaning block.
 - A description may contain several hints.
 - Where hints are shown:
   - **Flashcards and the word list:** visible.
-  - **Choose and Write modes:** hidden behind a tappable "translation" hint.
+  - **Choose and Write prompts:** hidden behind a tappable "translation" hint.
 
 ### Examples and blanking
 
-- During practice, examples are shown with the word **blanked out**: `She was ______ to leave the party early.`
+- On the prompt side, examples are shown with the word **blanked out**: `She was ______ to leave the party early.`
 - Blanking replaces whole-word, case-insensitive matches of the word **and** its "also accept" forms.
 - For irregular forms that aren't blanked automatically (e.g. `went` for `go`), add them to **Also accept**.
 
@@ -120,6 +120,14 @@ With **Vary the card prompt** on (the default), each Choose and Write card shows
 - Flashcards always show the full card.
 
 With the setting off, every Choose and Write card shows the description and all examples.
+
+### Answer feedback
+
+After a Choose or Write answer in a daily session or free practice, show the word and the current meaning’s full description, including translations, on the back. Reading the back never counts as using a hint.
+
+- For an example prompt, show that exact sentence with its original wording and capitalization. Otherwise show the first saved example, if any.
+- For Almost and Wrong, also show the submitted text or chosen word. Omit this line when the learner gives up.
+- Follow the final grade when the server responds. An “Another word” retry returns to the prompt without feedback.
 
 ### Flashcards
 

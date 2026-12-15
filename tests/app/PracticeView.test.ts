@@ -22,7 +22,7 @@ const words = spec.map(([t, stage], i) =>
   ]),
 )
 
-async function mountView() {
+async function mountView(rng = () => 0) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -32,7 +32,7 @@ async function mountView() {
   })
   await router.push('/practice')
   await router.isReady()
-  const w = mount(PracticeView, { props: { rng: () => 0 }, global: { plugins: [router] } })
+  const w = mount(PracticeView, { props: { rng }, global: { plugins: [router] } })
   await flushPromises()
   return { w, router }
 }
@@ -284,6 +284,25 @@ describe('PracticeView', () => {
     expect(w.text()).not.toContain('No words here yet')
   })
 
+  it('restores the prompted sentence and reveals the definition only after answering', async () => {
+    wordsState.settings!.varyPrompt = true
+    const m = wordsState.words[0].meanings[0]
+    m.description = 'unwilling [неохочий]'
+    m.examples = ['A reluctant smile.', 'She was Reluctant.']
+    const { w } = await mountView(() => 0.6)
+    await click(w, 'Known')
+    await click(w, 'Write')
+    await click(w, 'Start practice')
+    expect(w.text()).toContain('She was ______.')
+    expect(w.text()).not.toContain('unwilling')
+    expect(w.text()).not.toContain(m.examples[1])
+    await write(w, 'reluctant')
+    const back = w.get('.back').text()
+    expect(back).toContain(m.description)
+    expect(back).toContain(m.examples[1])
+    expect(back).not.toContain(m.examples[0])
+  })
+
   it('runs a Choose round locally: correct, then wrong', async () => {
     const before = JSON.parse(JSON.stringify(wordsState.words)) as typeof wordsState.words
     const { w } = await mountView()
@@ -298,7 +317,9 @@ describe('PracticeView', () => {
     await click(w, 'Next')
     const second = target()
     expect(second).not.toBe(first)
-    await w.findAll('button.option').find((b) => b.text() !== second)!.trigger('click')
+    const mistake = w.findAll('button.option').find((b) => b.text() !== second)!
+    await mistake.trigger('click')
+    expect(w.get('.back').text()).toContain('Your answer was “' + mistake.text() + '”')
     await flushPromises()
     expect(w.get('[data-testid="feedback"]').text()).toBe(`The answer is "${second}"`)
     expect(fetchSpy).not.toHaveBeenCalled()
