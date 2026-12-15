@@ -107,7 +107,7 @@ Pure functions with no I/O, imported by both the Vue app and the Worker. This is
 | `acceptedForms(word)` | The word's text plus the also-accept forms of all its meanings |
 | `blankExamples(examples, forms)` | Whole-word, case-insensitive replacement of the word and its also-accept forms, with the same apostrophe and whitespace folding as `normalizeAnswer` (§3) |
 | `splitDescription` / `translationHints` / `stripHints` / `writeHints` | `[...]` translation hints in descriptions, and the Write-mode hints (§3, §4) |
-| `promptVariants(meaning, forms)` / `pickPrompt(meaning, forms, rng)` | The prompts a Choose or Write card can show (description, a blanked example, translation hint only) and a uniform pick by kind (product spec §4 Prompt) |
+| `promptVariants(meaning, forms, words)` / `pickPrompt(meaning, forms, words, rng, previousPromptKind?)` | The prompts a Choose or Write card can show (description, a blanked example, translation hint only) and a uniform pick by kind excluding the previous kind when alternatives exist (product spec §4 Prompt) |
 | `shuffle(items, rng)` | Fisher–Yates on a copy; used by `chooseOptions` and `buildDailyPlan` |
 | `chooseOptions(meaning, words, rng)` / `canChoose(words)` | 3 different words, same part of speech preferred, fallback to Write when there are fewer than 4 words (§4 Choose) |
 | `applyAnswer(p, {result, usedHint}, today)` → `{progress, counted, transition}` | The progression state machine below (§5) |
@@ -176,6 +176,7 @@ answers (                                -- daily-session answers only
   meaning_id    INTEGER NOT NULL REFERENCES meanings(id) ON DELETE CASCADE,
   local_date    TEXT NOT NULL,
   mode          TEXT NOT NULL,            -- choose | write
+  prompt_kind   TEXT,                     -- description | example | translation, NULL if unknown
   raw_answer    TEXT NOT NULL,
   result        TEXT NOT NULL,            -- correct | almost | wrong
   used_hint     INTEGER NOT NULL,         -- 0/1
@@ -238,6 +239,7 @@ Notes:
    5. Store the plan, and set `last_asked_date = today` on every learning meaning in it.
 3. **If the built plan is empty** (nothing due, nothing in Learning), nothing is stored, and the next tap on Start tries again. So words added later in the day can be studied the same day (owner's decision).
 4. Once a non-empty plan exists, it is **fixed for the day.** Reopening the app, or switching devices, resumes at the first unanswered item. Graduations and words added after that point affect tomorrow's plan. *(my call: this keeps "each meaning asked once per session" simple and the same on both devices.)*
+   Each stored plan item returned by Today or Start includes nullable `previousPromptKind`. An index on `answers(meaning_id, local_date)` supports fetching the latest strictly earlier session for that meaning in the plan query. A missing or unknown type leaves the draw unrestricted.
 5. Each answer → `POST /api/answers` → the response returns the updated meaning progress and whether it was counted. The client shows feedback immediately from its own check and reconciles with the server's response.
 6. Wrong answers are re-queued **in the client** at the end of the session, as uncounted practice that isn't sent.
 7. When the last plan item is answered, the API inserts `daily_completions` for the date. The client shows the summary (correct/wrong, graduated/moved up, streak), computed from that day's `answers` via `GET /api/today/summary`.
@@ -256,7 +258,7 @@ All routes are under `/api`, JSON in and out, behind Access. All require `X-Loca
 | `GET /api/today` | Today's plan and current position if one exists, otherwise a preview of what Start would include. Read-only. |
 | `POST /api/today/start` | Build today's plan if no non-empty one exists (§6), then return it. |
 | `GET /api/today/summary?date=` | End-of-session summary and streak for `date` (defaults to today). |
-| `POST /api/answers` | `{ id, meaningId, mode, rawAnswer \| chosenWordId, usedHint }`. The server recomputes the result, applies progression, and returns the updated meaning. |
+| `POST /api/answers` | `{ id, meaningId, mode, rawAnswer \| chosenWordId, usedHint, date, promptKind? }`. The optional prompt type is logged with the answer and never affects grading. The server recomputes the result, applies progression, and returns the updated meaning. |
 | `POST /api/words` | Create a word with meanings. On a duplicate `text_norm`, returns `409` with the existing word so the UI can offer "add a meaning instead". |
 | `PATCH /api/words/:id` | Edit the spelling. |
 | `DELETE /api/words/:id` | Delete a word and its meanings and history. |

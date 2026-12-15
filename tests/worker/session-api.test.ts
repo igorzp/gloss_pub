@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers'
+import { vi } from 'vitest'
+import { WordRepository } from '../../src/worker/repositories/words'
 import { createApp } from '../../src/worker/app'
 import type { Env } from '../../src/worker/env'
 import { makeKeys, sign } from './helpers'
@@ -142,6 +144,45 @@ describe('session api', () => {
     expect(r.body.streak).toBe(1)
   })
 
+  it.each(['To   RUNS', 'runs'])('Write accepts the sibling form "%s" without listing words', async (raw) => {
+    const { call, seed } = await setup()
+    const created = await call('POST', '/api/words', {
+      text: 'run',
+      meanings: [
+        { partOfSpeech: 'verb', description: 'move quickly', examples: [], alsoAccept: [] },
+        { partOfSpeech: 'noun', description: 'a jog', examples: [], alsoAccept: ['runs'] },
+      ],
+    })
+    const [verb, noun] = created.body.word.meanings
+    await seed('runs')
+    await call('POST', '/api/today/start')
+    const list = vi.spyOn(WordRepository.prototype, 'listAll')
+    try {
+      const r = await call('POST', '/api/answers', write(verb.id, raw))
+      expect(r.body.result).toBe('correct')
+      expect(list).not.toHaveBeenCalled()
+      expect(await testEnv.DB.prepare('SELECT raw_answer FROM answers').first('raw_answer')).toBe(raw)
+    } finally {
+      list.mockRestore()
+    }
+    const r = await call('POST', '/api/answers', write(noun.id, 'To   RUNS'))
+    expect(r.body.result).toBe('wrong')
+  })
+
+  it('Write prioritizes another saved word over Almost and allows retry with the same ID', async () => {
+    const { call, seed } = await setup()
+    const [plane, plant] = await seed('plane', 'plant')
+    await call('POST', '/api/today/start')
+    const body = write(plane.meanings[0].id, 'plant')
+    expect(await call('POST', '/api/answers', body)).toEqual({
+      status: 409, body: { error: 'another_word', wordId: plant.id },
+    })
+    expect(await testEnv.DB.prepare('SELECT COUNT(*) AS n FROM answers').first('n')).toBe(0)
+    const retry = await call('POST', '/api/answers', { ...body, rawAnswer: 'plane' })
+    expect(retry.body.result).toBe('correct')
+    expect(retry.body.meaning.progress.levelCorrect).toBe(1)
+  })
+
   it('answer write correct', async () => {
     const { call, seed } = await setup()
     const [apple] = await seed('Apple', 'Table')
@@ -174,6 +215,25 @@ describe('session api', () => {
     expect(r.body).toEqual({ error: 'another_word', wordId: table.id })
     const today = await call('GET', '/api/today')
     expect(today.body.items.find((it: any) => it.meaningId === apple.meanings[0].id).answered).toBe(false)
+  })
+
+  it.each(['Apple', 'Table', ''])('Choose logs the selected spelling "%s" without listing words', async (text) => {
+    const { call, seed } = await setup()
+    const words = await seed('Apple', 'Table', 'Chair', 'House')
+    await call('POST', '/api/today/start')
+    const body = choose(words[0].meanings[0].id, words.find(w => w.text === text)?.id ?? 999999)
+    const list = vi.spyOn(WordRepository.prototype, 'listAll')
+    try {
+      const response = await call('POST', '/api/answers', body)
+      expect(response.status).toBe(200)
+      expect(response.body.result).toBe(text === 'Apple' ? 'correct' : 'wrong')
+      expect(await call('POST', '/api/answers', body)).toEqual(response)
+      expect(list).not.toHaveBeenCalled()
+      const log = await testEnv.DB.prepare('SELECT raw_answer FROM answers').all()
+      expect(log.results).toEqual([{ raw_answer: text }])
+    } finally {
+      list.mockRestore()
+    }
   })
 
   it('answer choose wrong', async () => {
@@ -383,4 +443,32 @@ describe('session api', () => {
     const r = await call('GET', '/api/today/summary')
     expect(r.body.counts).toEqual({ correct: 1, hinted: 1, wrong: 0, almost: 0 })
   })
+})
+
+it('returns the last daily prompt on start and resume without changing it on replay', async () => {
+  const { call, seed, headers } = await setup()
+  const [a, b, c] = await seed('Apple', 'Table', 'Chair', 'Desk')
+  await call('POST', '/api/today/start')
+  const choice = choose(a.meanings[0].id, b.id, { promptKind: 'example' })
+  expect((await call('POST', '/api/answers', choice)).body.result).toBe('wrong')
+  expect((await call('POST', '/api/answers', { ...choice, promptKind: 'description' })).status).toBe(200)
+  expect((await call('POST', '/api/answers', write(b.meanings[0].id, 'table', { usedHint: true, promptKind: 'translation' }))).body.counted).toBe(false)
+  expect((await call('POST', '/api/answers', write(c.meanings[0].id, 'chair'))).status).toBe(200)
+  const tomorrow = { ...headers, 'X-Local-Date': '2026-10-18' }
+  const start = await call('POST', '/api/today/start', undefined, tomorrow)
+  expect(start.body.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ wordId: a.id, previousPromptKind: 'example' }),
+    expect.objectContaining({ wordId: b.id, previousPromptKind: 'translation' }),
+    expect.objectContaining({ wordId: c.id, previousPromptKind: null }),
+  ]))
+  expect((await call('GET', '/api/today', undefined, tomorrow)).body.items).toEqual(start.body.items)
+})
+
+it('rejects unknown prompt types before recording an answer', async () => {
+  const { call, seed } = await setup()
+  const [a] = await seed('Apple')
+  await call('POST', '/api/today/start')
+  const input = write(a.meanings[0].id, 'apple')
+  expect((await call('POST', '/api/answers', { ...input, promptKind: 'other' })).status).toBe(400)
+  expect((await call('POST', '/api/answers', { ...input, promptKind: 'description' })).status).toBe(200)
 })

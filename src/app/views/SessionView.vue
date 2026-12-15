@@ -19,17 +19,10 @@ import { useStudying } from '../chrome'
 import { progressLine } from '../progressLine'
 import type { AnswerInput, SummaryResponse } from '../../shared/api'
 import { addDays } from '../../shared/rules/dates'
-import type { CheckResult } from '../../shared/rules/check'
-import type { AnswerResult, Meaning, Word } from '../../shared/types'
+import { answerFeedback, type CardAnswer } from '../components/cards/answer'
+import type { Meaning, Word } from '../../shared/types'
 
-type ChoosePayload = { mode: 'choose'; chosenWordId: number; usedHint: boolean; local: AnswerResult }
-type WritePayload = { mode: 'write'; rawAnswer: string; usedHint: boolean; local: CheckResult }
-
-interface Feedback {
-  result: AnswerResult
-  usedHint: boolean
-  /** The accepted form the local check found the answer one edit away from, if it said almost. */
-  localAlmost: string | null
+interface Feedback extends ReturnType<typeof answerFeedback> {
   status: 'pending' | 'acked' | 'error' | 'stale'
   error: string
   /** The saved-progress note from `progressLine`, set once the save is acked. */
@@ -48,11 +41,9 @@ const queue = ref<SessionCard[]>([])
 const index = ref(0)
 const feedback = ref<Feedback | null>(null)
 const summary = ref<SummaryResponse | null>(null)
-/** Set when the server said the answer is another word: the card is re-mounted unlocked. */
-const anotherWord = ref(false)
+const writeCard = ref<InstanceType<typeof WriteCard> | null>(null)
 /** The flashcard's word is shown: the bottom bar offers Knew it / Didn't. */
 const flashShown = ref(false)
-const attempt = ref(0)
 const wordsError = computed(() => wordsState.status === 'error' && !date)
 /** A Retry's request is running: its button shows "Retrying…" and ignores taps. */
 const retrying = ref(false)
@@ -148,9 +139,7 @@ function resetCard() {
   clearSlowTimer()
   feedback.value = null
   pendingInput = null
-  anotherWord.value = false
   flashShown.value = false
-  attempt.value = 0
 }
 
 async function advance() {
@@ -168,18 +157,15 @@ function idFor(key: string): string {
   return id
 }
 
-function onAnswer(payload: ChoosePayload | WritePayload) {
+function onAnswer(payload: CardAnswer) {
   const c = card.value
   if (!c || feedback.value) return
-  const local: AnswerResult = payload.mode === 'choose' ? payload.local : (payload.local.kind as AnswerResult)
-  const localAlmost = payload.mode === 'write' && payload.local.kind === 'almost' ? payload.local.expected : null
-  if (!c.graded) {
-    feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'acked', error: '', progress: null, slow: false }
-    return
+  feedback.value = {
+    ...answerFeedback(payload, wordsState.words),
+    status: c.graded ? 'pending' : 'acked', error: '', progress: null, slow: false,
   }
-  anotherWord.value = false
-  feedback.value = { result: local, usedHint: payload.usedHint, localAlmost, status: 'pending', error: '', progress: null, slow: false }
-  const { local: _local, ...rest } = payload
+  if (!c.graded) return
+  const { local: _local, example: _example, ...rest } = payload
   pendingInput = { id: idFor(c.key), date, meaningId: c.meaningId, ...rest }
   void send(c)
 }
@@ -219,8 +205,7 @@ async function send(c: SessionCard) {
         // Nothing was stored, so the same id is reused when the user answers again.
         feedback.value = null
         pendingInput = null
-        anotherWord.value = true
-        attempt.value++
+        writeCard.value?.retryAnotherWord()
         loadWords().catch(() => {})
         return
       }
@@ -296,7 +281,7 @@ watch(
         <template #front>
           <FlashCard
             v-if="card.step === 'flashcard'"
-            :key="attempt ? `${card.key}:${attempt}` : card.key"
+            :key="card.key"
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
@@ -304,19 +289,22 @@ watch(
           />
           <ChooseCard
             v-else-if="card.step === 'choose'"
-            :key="attempt ? `${card.key}:${attempt}` : card.key"
+            :key="card.key"
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
+            :previous-prompt-kind="card.previousPromptKind"
             :vary-prompt="wordsState.settings?.varyPrompt ?? false"
             @answer="onAnswer"
           />
           <WriteCard
+            ref="writeCard"
             v-else
-            :key="attempt ? `${card.key}:${attempt}` : card.key"
+            :key="card.key"
             :meaning="current.meaning"
             :word="current.word"
             :words="wordsState.words"
+            :previous-prompt-kind="card.previousPromptKind"
             :vary-prompt="wordsState.settings?.varyPrompt ?? false"
             @answer="onAnswer"
           />
@@ -326,14 +314,16 @@ watch(
             v-if="feedback"
             :result="feedback.result"
             :used-hint="feedback.usedHint"
-            :almost-form="feedback.localAlmost"
+            :description="current.meaning.description"
+            :example="feedback.example"
+            :submitted="feedback.submitted"
+            :almost-form="feedback.almostForm"
             :word="current.word"
             :note="note"
             :progress="feedback.progress"
           />
         </template>
       </FlipCard>
-      <p v-if="anotherWord" role="status" class="another">That's another word from your list. Which one is it?</p>
       <!-- Outside the flipping card: a transformed ancestor would stop this bar pinning to the screen. -->
       <div v-if="feedback || flashShown" class="card-actions">
         <p v-if="flashShown" class="nudge muted">Did you recall it before looking?</p>
@@ -372,5 +362,4 @@ watch(
 .header { margin: -8px -16px 16px; }
 .saving { margin: 0; text-align: center; font-size: 14px; }
 .card-actions .error { margin: 0; }
-.another { margin: 12px 0 0; color: var(--ink-soft); }
 </style>

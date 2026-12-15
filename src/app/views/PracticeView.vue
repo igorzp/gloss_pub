@@ -16,14 +16,11 @@ import PillGroup from '../components/ui/PillGroup.vue'
 import BusyButton from '../components/ui/BusyButton.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import { useStudying } from '../chrome'
-import type { CheckResult } from '../../shared/rules/check'
+import { answerFeedback, type CardAnswer } from '../components/cards/answer'
 import type { AnswerResult, Meaning, Word } from '../../shared/types'
 
 const props = defineProps<{ rng?: () => number }>()
 const rng = () => (props.rng ?? Math.random)()
-
-type ChoosePayload = { mode: 'choose'; usedHint: boolean; local: AnswerResult }
-type WritePayload = { mode: 'write'; usedHint: boolean; local: CheckResult }
 
 const scopes: Array<{ value: PracticeScope; label: string; hint: string }> = [
   { value: 'all', label: 'All', hint: 'Every word in your list' },
@@ -67,11 +64,7 @@ function saveChoice(choice: { scope: PracticeScope; mode: PracticeMode }) {
   }
 }
 
-interface Feedback {
-  result: AnswerResult
-  usedHint: boolean
-  almostForm: string | null
-}
+type Feedback = ReturnType<typeof answerFeedback>
 
 const router = useRouter()
 const initial = readChoice()
@@ -174,13 +167,11 @@ function onFlashcard({ knew }: { knew: boolean }) {
   advance()
 }
 
-function onAnswer(payload: ChoosePayload | WritePayload) {
+function onAnswer(payload: CardAnswer) {
   const c = card.value
   if (!c || feedback.value) return
-  const result: AnswerResult = payload.mode === 'choose' ? payload.local : (payload.local.kind as AnswerResult)
-  const almostForm = payload.mode === 'write' && payload.local.kind === 'almost' ? payload.local.expected : null
-  feedback.value = { result, usedHint: payload.usedHint, almostForm }
-  record(c, result)
+  feedback.value = answerFeedback(payload, wordsState.words)
+  record(c, feedback.value.result)
 }
 
 function again() {
@@ -260,6 +251,9 @@ watch(
             v-if="feedback"
             :result="feedback.result"
             :used-hint="feedback.usedHint"
+            :description="current.meaning.description"
+            :example="feedback.example"
+            :submitted="feedback.submitted"
             :almost-form="feedback.almostForm"
             :word="current.word"
             :note="note"

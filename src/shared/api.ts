@@ -1,3 +1,4 @@
+import type { PromptKind } from './rules/prompt'
 import type { PlanItemKind } from './rules/plan'
 import type { Transition } from './rules/progression'
 import type { AnswerResult, CardMode, LocalDate, Meaning, PartOfSpeech, Settings, Word } from './types'
@@ -23,7 +24,7 @@ export type ApiErrorBody =
   | { error: 'not_in_plan' } | { error: 'already_answered' } | { error: 'another_word'; wordId: number }
 
 
-export interface TodayItem { position: number; meaningId: number; wordId: number; kind: PlanItemKind; mode: CardMode; answered: boolean }
+export interface TodayItem { position: number; meaningId: number; wordId: number; kind: PlanItemKind; mode: CardMode; answered: boolean; previousPromptKind?: PromptKind | null }
 export interface TodayResponse {
   date: LocalDate
   items: TodayItem[] | null            // null = no plan stored for this date yet
@@ -31,7 +32,7 @@ export interface TodayResponse {
   streak: number
   completed: boolean                   // a daily_completions row exists for date
 }
-export interface AnswerInput { id: string; date: LocalDate; meaningId: number; mode: CardMode; rawAnswer?: string; chosenWordId?: number; usedHint: boolean }
+export interface AnswerInput { id: string; date: LocalDate; meaningId: number; mode: CardMode; rawAnswer?: string; chosenWordId?: number; usedHint: boolean; promptKind?: PromptKind }
 export interface AnswerResponse { result: AnswerResult; counted: boolean; transition: Transition; meaning: Meaning; planComplete: boolean }
 export interface SummaryResponse {
   date: LocalDate

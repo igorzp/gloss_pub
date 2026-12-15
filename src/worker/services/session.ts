@@ -111,18 +111,20 @@ export class SessionService {
     if (item.answered) return { ok: false, error: 'already_answered' }
     if (item.mode === 'write' && input.mode !== 'write') return { ok: false, error: 'bad_mode' }
 
-    const words = await this.words.listAll()
     let result: AnswerResult
     let rawAnswer: string
     if (input.mode === 'write') {
       rawAnswer = input.rawAnswer ?? ''
-      const check = checkWritten(rawAnswer, meaning, words)
+      const target = await this.words.findById(meaning.wordId)
+      const match = target && checkWritten(rawAnswer, meaning, [target])
+      // Only an exact match is final. Another saved word takes precedence over a typo.
+      const check = match?.kind === 'correct' ? match : checkWritten(rawAnswer, meaning, await this.words.listAll())
       if (check.kind === 'another-word') return { ok: false, error: 'another_word', wordId: check.wordId }
       result = toAnswerResult(check)!
     } else {
       const chosen = input.chosenWordId ?? 0
       result = checkChoice(chosen, meaning)
-      rawAnswer = words.find((w) => w.id === chosen)?.text ?? ''
+      rawAnswer = (await this.words.findTextById(chosen)) ?? ''
     }
 
     const applied = applyAnswer(meaning.progress, { result, usedHint: input.usedHint }, input.date)
@@ -134,6 +136,7 @@ export class SessionService {
           meaningId: input.meaningId,
           localDate: input.date,
           mode: input.mode,
+          promptKind: input.promptKind,
           rawAnswer,
           result,
           usedHint: input.usedHint,

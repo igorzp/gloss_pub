@@ -8,6 +8,9 @@ const props = withDefaults(
     result: AnswerResult
     usedHint: boolean
     almostForm: string | null
+    description: string
+    example: string | null
+    submitted: string
     word: Word
     note: string | null
     showHintNote?: boolean
@@ -26,17 +29,23 @@ const text = computed(() => {
 <template>
   <div :class="['feedback', 'card', `result-${result}`]">
     <p data-testid="feedback" :class="['result', result]">{{ text }}</p>
+    <p v-if="result !== 'correct' && submitted.trim()" class="submission">Your answer was “{{ submitted }}”</p>
     <p class="word"><strong>{{ word.text }}</strong> <SpeakButton :text="word.text" /></p>
+    <p class="description">{{ description }}</p>
+    <p v-if="example" class="example">{{ example }}</p>
     <p v-if="note" class="note">{{ note }}</p>
     <p v-if="progress" class="progress-line" data-testid="progress-line">{{ progress }}</p>
   </div>
 </template>
 
 <style scoped>
-.feedback { padding: 16px; text-align: center; }
+.feedback { padding: 16px; text-align: center; overflow-wrap: anywhere; }
 .result { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .word { margin: 8px 0 4px; font-family: var(--serif); font-size: 30px; color: var(--ink); }
-.note { margin: 0; color: var(--ink-soft); }
+.submission { margin: 6px 0 0; color: var(--ink-soft); white-space: pre-wrap; }
+.description, .example { margin: 8px 0 0; font-family: var(--serif); font-size: 20px; line-height: 1.35; }
+.example { font-size: 18px; font-style: italic; color: var(--ink-soft); }
+.note { margin: 10px 0 0; color: var(--ink-soft); }
 .progress-line { margin: 10px 0 0; color: var(--ink-soft); font-size: 14px; }
 .result-correct { background: var(--result-correct-bg); border-color: var(--result-correct-border); }
 .result-almost { background: var(--result-almost-bg); border-color: var(--result-almost-border); }

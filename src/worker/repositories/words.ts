@@ -18,6 +18,10 @@ export class WordRepository {
     return (wordRows!.results as WordRow[]).map((w) => rowToWord(w, byWord.get(w.id) ?? []))
   }
 
+  findTextById(id: number): Promise<string | null> {
+    return this.db.prepare('SELECT text FROM words WHERE id = ?').bind(id).first<string>('text')
+  }
+
   findById(id: number): Promise<Word | null> {
     return this.findOne('SELECT * FROM words WHERE id = ?', id)
   }

@@ -1,3 +1,4 @@
+import type { PromptKind } from '../../shared/rules/prompt'
 import type { Transition } from '../../shared/rules/progression'
 import type { AnswerResult, CardMode, LocalDate } from '../../shared/types'
 
@@ -14,6 +15,7 @@ export interface NewAnswer {
   id: string
   meaningId: number
   localDate: LocalDate
+  promptKind?: PromptKind
   mode: CardMode
   rawAnswer: string
   result: AnswerResult
@@ -55,10 +57,10 @@ export class AnswerRepository {
   insertStmt(a: NewAnswer): D1PreparedStatement {
     return this.db
       .prepare(
-        `INSERT INTO answers (id, meaning_id, local_date, mode, raw_answer, result, used_hint, counted, transition, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO answers (id, meaning_id, local_date, mode, raw_answer, result, used_hint, counted, transition, created_at, prompt_kind)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(a.id, a.meaningId, a.localDate, a.mode, a.rawAnswer, a.result, a.usedHint ? 1 : 0, a.counted ? 1 : 0, a.transition, a.createdAt)
+      .bind(a.id, a.meaningId, a.localDate, a.mode, a.rawAnswer, a.result, a.usedHint ? 1 : 0, a.counted ? 1 : 0, a.transition, a.createdAt, a.promptKind ?? null)
   }
 
   async summaryForDate(date: LocalDate): Promise<{

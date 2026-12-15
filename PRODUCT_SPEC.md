@@ -75,11 +75,11 @@ A **"+ Add another meaning"** button adds another meaning block.
 - A description may contain several hints.
 - Where hints are shown:
   - **Flashcards and the word list:** visible.
-  - **Choose and Write modes:** hidden behind a tappable "translation" hint.
+  - **Choose and Write prompts:** hidden behind a tappable "translation" hint.
 
 ### Examples and blanking
 
-- During practice, examples are shown with the word **blanked out**: `She was ______ to leave the party early.`
+- On the prompt side, examples are shown with the word **blanked out**: `She was ______ to leave the party early.`
 - Blanking replaces whole-word, case-insensitive matches of the word **and** its "also accept" forms.
 - For irregular forms that aren't blanked automatically (e.g. `went` for `go`), add them to **Also accept**.
 
@@ -103,7 +103,7 @@ Every card has a **🔊 button** that pronounces the word with the device's buil
 
 ### Prompt
 
-With **Vary the card prompt** on (the default), each Choose and Write card shows **one** prompt, picked at random from the ones the meaning has:
+With **Vary the card prompt** on (the default), each Choose and Write card shows **one** eligible prompt:
 
 | Prompt | Available when | The card shows |
 |---|---|---|
@@ -111,15 +111,24 @@ With **Vary the card prompt** on (the default), each Choose and Write card shows
 | **Example** | the meaning has an example the word can be blanked in | that one example, word blanked |
 | **Translation** | the description has a translation hint | only the translation hint(s) |
 
-- Each prompt type has the same chance, however many examples there are.
+- In a daily session, skip the type shown on the last daily answer for this meaning if another type is available. This works across devices and changes between Choose and Write. Wrong and hinted answers also record the type. An unanswered card leaves no history.
+- Pick uniformly among the remaining types, however many examples there are. With no known history or in free practice, pick from all eligible types. An “Another word” retry keeps the same prompt.
 - An example is never used as a prompt if it would still show the word: the word can't be blanked in it (an irregular form not listed in **Also accept**), or a form is left inside a longer word ("Reluctantly", "running", or "looks after" for *look after*).
 - A translation is never used as a prompt if another word in your list has the same translation hint, or if a hint is the word itself.
 - A correct answer counts the same with every prompt. A translation-only card counts too: the translation is the prompt, not a hint.
 - On a translation-only Write card, the translation hint isn't offered, so there are 2 hints.
-- A card asked again at the end of a session gets a new pick.
+- A card asked again at the end of a session gets an independent pick and leaves daily history unchanged.
 - Flashcards always show the full card.
 
-With the setting off, every Choose and Write card shows the description and all examples.
+With the setting off, every Choose and Write card shows the description and all examples. Daily answers record the description type.
+
+### Answer feedback
+
+After a Choose or Write answer in a daily session or free practice, show the word and the current meaning’s full description, including translations, on the back. Reading the back never counts as using a hint.
+
+- For an example prompt, show that exact sentence with its original wording and capitalization. Otherwise show the first saved example, if any.
+- For Almost and Wrong, also show the submitted text or chosen word. Omit this line when the learner gives up.
+- Follow the final grade when the server responds. An “Another word” retry returns to the prompt without feedback.
 
 ### Flashcards
 
